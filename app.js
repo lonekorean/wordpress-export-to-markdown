@@ -2,16 +2,20 @@
 
 import chalk from 'chalk';
 import * as commander from 'commander';
+import { createRequire } from 'module';
 import path from 'path';
 import * as intake from './src/intake.js';
 import * as parser from './src/parser.js';
 import * as shared from './src/shared.js';
 import * as writer from './src/writer.js';
 
+const packageJson = createRequire(import.meta.url)('./package.json');
+
 (async () => {
 	// configure command line help output
 	commander.program
 		.name('npx wordpress-export-to-markdown')
+		.version(packageJson.version, '-V, --version', 'Display version number')
 		.helpOption('-h, --help', 'See the thing you\'re looking at right now')
 		.addHelpText('after', '\nMore documentation is at https://github.com/lonekorean/wordpress-export-to-markdown')
 		.configureHelp({

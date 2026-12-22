@@ -1,0 +1,55 @@
+# Changelog
+
+This changelog describes changes in this fork compared with upstream
+`lonekorean/wordpress-export-to-markdown` at version `3.0.6`.
+
+## Fork changes
+
+### YAML runtime configuration
+
+- Added `--yaml <filename>` for loading runtime configuration from a YAML file.
+- Added strict validation for YAML mappings, duplicate keys, multiple documents,
+  unknown keys, types, choices, delays, frontmatter fields, and aliases.
+- Added YAML-mode defaults, including non-interactive `wizard: false`.
+- YAML may optionally run the wizard for omitted prompted values when
+  `wizard: true`.
+- YAML configuration cannot be combined with other runtime CLI options.
+- YAML paths resolve relative to the process working directory.
+- YAML configuration failures return a nonzero process exit status.
+- Added the `yaml` runtime dependency.
+
+### Alternative image getters
+
+- Added `--image-getter=bat` to generate a Windows batch download script.
+- Added `--image-getter=shell` to generate a POSIX shell download script.
+- Added `--image-getter=dir` to copy images from a local WordPress content
+  tree specified by `--image-dir`.
+- Added safe local `/wp-content/` URL mapping with path traversal and
+  symlink/junction containment checks.
+- Added script-side curl checks, redirects, HTTP failure handling, temporary
+  files, delays, TLS behavior, existing-file skips, and failure aggregation.
+- Added image destination collision detection for alternative getters.
+- Preserved Axios downloading as the default when no getter is selected.
+
+### Gutenberg image processing
+
+- Added `--gutenberg=clean` to convert Gutenberg `wp:image` blocks into
+  regular Markdown image links.
+- Added `--gutenberg=source` to retain the original image URL in an HTML
+  comment after the cleaned Markdown image.
+- Uses Gutenberg captions as image alt text.
+- Preserves the existing conversion behavior when the option is omitted.
+- Added equivalent YAML configuration support with `gutenberg: clean` and
+  `gutenberg: source`.
+
+### Package management and documentation
+
+- Added `--version` and `-V` to display the version from `package.json`.
+- Added pnpm support and a tracked `pnpm-lock.yaml`.
+- Added `pnpm test` using Node's built-in test runner.
+- Added focused YAML configuration and Gutenberg translator tests.
+- Added architecture documentation and implementation plans for the fork
+  features.
+- Expanded the README with YAML configuration, pnpm development, alternative
+  image getter, and Gutenberg usage documentation.
+- Corrected the documented `write-delay` default to `25` milliseconds.

@@ -44,6 +44,17 @@ You can also use a YAML file to configure the options:
 npx wordpress-export-to-markdown --yaml config.yaml
 ```
 
+### Show the version
+
+Display the version defined in `package.json` without starting configuration
+or conversion:
+
+```
+npx wordpress-export-to-markdown --version
+```
+
+The short form `-V` is also supported.
+
 ### Path to WordPress export file?
 
 ```
