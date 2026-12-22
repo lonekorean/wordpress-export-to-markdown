@@ -293,6 +293,25 @@ You can install and run this script locally if you want to tinker with it:
 
 Now instead of running `npx wordpress-export-to-markdown` you can run `node app`. They both take all the same command line arguments in the same way.
 
+### Using pnpm
+
+This repository includes a `pnpm-lock.yaml`, so pnpm is also supported and is
+the preferred package manager for reproducing the repository's dependency
+versions:
+
+1. Install or enable pnpm with `corepack enable` (or install it from the
+   [pnpm website](https://pnpm.io/installation)).
+2. Run `pnpm install`.
+3. Run the application with `pnpm exec wordpress-export-to-markdown` or
+   `pnpm node app.js`.
+4. Run the tests with `pnpm test`.
+
+Compared with npm, pnpm uses a shared content-addressable package store and
+links packages into each project. This usually reduces disk usage and install
+time while keeping installs reproducible through the tracked lockfile. Using
+pnpm also ensures local development uses the same package manager that
+maintains this repository's lockfile.
+
 ## Contributing
 
 Please read the [contribution guidelines](https://github.com/lonekorean/wordpress-export-to-markdown/blob/master/.github/CONTRIBUTING.md).
