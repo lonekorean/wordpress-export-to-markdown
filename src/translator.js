@@ -126,7 +126,9 @@ export function getPostContent(content) {
 	if (shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all') {
 		// writeImageFile() will save all content images to a relative /images
 		// folder so update references in post content to match
-		content = content.replace(/(<img(?=\s)[^>]+?(?<=\s)src=")[^"]*?([^/"]+?)(\?[^"]*)?("[^>]*>)/gi, '$1images/$2$4');
+		content = content.replace(/(<img\b[^>]*\bsrc=["'])([^"']+)(["'])/gi, (match, prefix, imageUrl, quote) => {
+			return prefix + getImageReference(imageUrl) + quote;
+		});
 	}
 
 	// preserve "more" separator, max one per post, optionally with custom label
@@ -167,9 +169,8 @@ function convertGutenbergImages(content, replacements) {
 		const altMatch = imageMatch[0].match(/\balt=["']([^"']*)["']/i);
 		const captionHtml = captionMatch?.[1] ?? altMatch?.[1] ?? '';
 		const caption = turndownService.turndown(captionHtml).trim();
-		const filename = shared.getFilenameFromUrl(imageUrl);
 		const imagePath = shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all'
-			? 'images/' + filename
+			? getImageReference(imageUrl)
 			: imageUrl;
 		const marker = `WETMGutenbergImage${replacements.length}`;
 		const sourceComment = shared.config.gutenberg === 'source'
@@ -182,6 +183,16 @@ function convertGutenbergImages(content, replacements) {
 		});
 		return `\n\n${marker}\n\n`;
 	});
+}
+
+function getImageReference(imageUrl) {
+	if (!shared.config.imageGetter) {
+		return 'images/' + shared.getFilenameFromUrl(imageUrl);
+	}
+
+	const marker = `WETMImageSource${shared.imageSourceMarkers.size}`;
+	shared.imageSourceMarkers.set(marker, imageUrl);
+	return marker;
 }
 
 function escapeMarkdownText(value) {

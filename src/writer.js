@@ -122,7 +122,7 @@ async function writeImageFilesPromise(posts) {
 		const postPath = shared.buildPostPath(post);
 		const imagesDir = path.join(path.dirname(postPath), 'images');
 		return post.imageUrls.flatMap((imageUrl) => {
-			const filename = shared.getFilenameFromUrl(imageUrl);
+			const filename = shared.getImageFilename(imageUrl);
 			const destinationPath = path.join(imagesDir, filename);
 			if (checkFile(destinationPath)) {
 				// already exists, don't need to save again
@@ -155,18 +155,22 @@ async function writeImageFilesPromise(posts) {
 		const seenDestinations = new Map();
 		candidates.forEach((payload) => {
 			const key = path.resolve(payload.destinationPath);
+			const imageIdentity = shared.getImageIdentity(payload.item);
 			const previous = seenDestinations.get(key);
 			if (!previous) {
-				seenDestinations.set(key, payload.item);
+				seenDestinations.set(key, {
+					url: payload.item,
+					identity: imageIdentity
+				});
 				return;
 			}
-			if (previous !== payload.item) {
-				throw new Error(`Image destination collision at ${payload.destinationPath} for URLs "${previous}" and "${payload.item}".`);
+			if (previous.identity !== imageIdentity) {
+				throw new Error(`Image destination collision at ${payload.destinationPath} for URLs "${previous.url}" and "${payload.item}".`);
 			}
 		});
 		const seenPayloads = new Set();
 		payloads = payloads.filter((payload) => {
-			const key = path.resolve(payload.destinationPath) + '\0' + payload.item;
+			const key = path.resolve(payload.destinationPath) + '\0' + shared.getImageIdentity(payload.item);
 			if (seenPayloads.has(key)) {
 				return false;
 			}

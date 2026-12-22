@@ -24,7 +24,10 @@ const packageJson = createRequire(import.meta.url)('./package.json');
 		});
 		
 	// gather config options from command line and wizard
-	await intake.getConfig();
+	const validatedOnly = await intake.getConfig();
+	if (validatedOnly) {
+		return;
+	}
 
 	// parse data from XML and do Markdown translations
 	const posts = await parser.parseFilePromise()

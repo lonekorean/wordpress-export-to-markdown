@@ -353,10 +353,19 @@ There is also a local directory mode that makes no network requests. It can be u
 URLs below `/wp-content/`, preserves the complete path below that directory,
 rejects unsafe or malformed paths, prevents symlink/junction escapes, and
 continues after missing or unreadable source files. Image files are never
-overwritten. An explicitly supplied image getter cannot be used with
+overwritten. When different source URLs have the same filename, later images
+receive deterministic suffixes such as `photo-1.jpg`; Markdown references are
+updated to match. An explicitly supplied image getter cannot be used with
 `save-images=none`; an omitted getter with `save-images=none` remains valid.
 The output script is also rejected if a script with the same name already
 exists.
+
+With `--image-getter=dir`, valid image URLs outside `/wp-content/` fall back
+to Axios downloading. If one of those fallback downloads fails, the failed
+request is recorded in `failed_fetches.bat` on Windows or
+`failed_fetches.sh` on other platforms. The generated file contains curl
+commands for retrying the failed images later. Successful fallback downloads
+are saved directly and are not included in the retry file.
 
 ### Convert local links
 
@@ -392,6 +401,25 @@ an HTML comment:
 The same setting can be placed in YAML as `gutenberg: clean` or
 `gutenberg: source`. If omitted, Gutenberg blocks retain the existing
 conversion behavior.
+
+## Validate YAML Configuration
+
+Use `--validate` together with `--yaml` to validate a configuration without
+parsing the WordPress export or writing output:
+
+```
+npx wordpress-export-to-markdown --validate --yaml config.yaml
+```
+
+Validation checks the YAML syntax and structure, option types and values,
+frontmatter fields, that the configured input file exists, and that
+`image-dir` is a valid directory when it is configured. The effective
+validated configuration is printed to the console. Validation errors are
+reported on the console and return a nonzero exit status.
+
+`--validate` requires `--yaml` and cannot be combined with other runtime
+options. It does not start the wizard; omitted values use the YAML-mode
+defaults while validating.
 
 ## Local Development
 

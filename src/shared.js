@@ -3,6 +3,8 @@ import path from 'path';
 
 // simple data store, populated via intake, used everywhere
 export const config = {};
+export const imageFilenames = new Map();
+export const imageSourceMarkers = new Map();
 
 export function camelCase(str) {
 	return str.replace(/-(.)/g, (match) => match[1].toUpperCase());
@@ -88,4 +90,17 @@ export function getFilenameFromUrl(url) {
 		// leave filename as-is and continue
 	}
 	return filename;
+}
+
+export function getImageIdentity(imageUrl) {
+	try {
+		const url = new URL(imageUrl);
+		return `${url.hostname.toLowerCase()}${url.port ? ':' + url.port : ''}${url.pathname}${url.search}`;
+	} catch (ex) {
+		return imageUrl;
+	}
+}
+
+export function getImageFilename(imageUrl) {
+	return imageFilenames.get(getImageIdentity(imageUrl)) ?? getFilenameFromUrl(imageUrl);
 }

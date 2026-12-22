@@ -1,4 +1,7 @@
+import axios from 'axios';
 import fs from 'fs';
+import http from 'http';
+import https from 'https';
 import path from 'path';
 import * as shared from './shared.js';
 
@@ -7,6 +10,7 @@ const userAgent = 'wordpress-export-to-markdown';
 export async function copyImages(payloads) {
 	const wpContentRoot = await fs.promises.realpath(path.join(shared.config.imageDir, 'wp-content'));
 	let failedCount = 0;
+	const failedFetches = [];
 
 	for (const payload of payloads) {
 		try {
@@ -15,11 +19,27 @@ export async function copyImages(payloads) {
 			await fs.promises.copyFile(sourcePath, payload.destinationPath, fs.constants.COPYFILE_EXCL);
 			logPayloadResult(payload);
 		} catch (ex) {
-			failedCount++;
-			logPayloadResult(payload, ex.message);
+			if (ex instanceof ImageOutsideWpContentError) {
+				try {
+					const data = await loadImageFile(payload.item);
+					await fs.promises.mkdir(path.dirname(payload.destinationPath), { recursive: true });
+					await fs.promises.writeFile(payload.destinationPath, data, { flag: 'wx' });
+					logPayloadResult(payload);
+				} catch (fetchError) {
+					failedCount++;
+					failedFetches.push(payload);
+					logPayloadResult(payload, fetchError.message);
+				}
+			} else {
+				failedCount++;
+				logPayloadResult(payload, ex.message);
+			}
 		}
 	}
 
+	if (failedFetches.length > 0) {
+		await writeFailedFetches(failedFetches);
+	}
 	logImageCompletion(failedCount);
 }
 
@@ -38,6 +58,44 @@ export async function writeDownloadScript(payloads) {
 	console.log(`Images are pending until you run ${scriptPath}.`);
 }
 
+async function writeFailedFetches(payloads) {
+	const outputRoot = path.resolve(shared.config.output);
+	const extension = process.platform === 'win32' ? 'bat' : 'sh';
+	const scriptPath = path.join(outputRoot, `failed_fetches.${extension}`);
+	if (fs.existsSync(scriptPath)) {
+		throw new Error(`Failed image fetch script already exists at ${scriptPath}. Move it aside before retrying.`);
+	}
+
+	await fs.promises.mkdir(outputRoot, { recursive: true });
+	const script = extension === 'bat'
+		? buildBatchScript(payloads, outputRoot)
+		: buildShellScript(payloads, outputRoot);
+	await fs.promises.writeFile(scriptPath, script, { encoding: 'utf8', flag: 'wx' });
+	console.log(`Failed image fetches were written to ${scriptPath}.`);
+}
+
+async function loadImageFile(imageUrl) {
+	const url = /%[\da-f]{2}/i.test(imageUrl) ? imageUrl : encodeURI(imageUrl);
+	const requestConfig = {
+		method: 'get',
+		url,
+		headers: {
+			'User-Agent': 'wordpress-export-to-markdown'
+		},
+		responseType: 'arraybuffer'
+	};
+
+	if (!shared.config.strictSsl) {
+		requestConfig.httpAgent = new http.Agent({ rejectUnauthorized: false });
+		requestConfig.httpsAgent = new https.Agent({ rejectUnauthorized: false });
+	}
+
+	const response = await axios(requestConfig);
+	return Buffer.from(response.data, 'binary');
+}
+
+class ImageOutsideWpContentError extends Error {}
+
 async function getLocalSourcePath(imageUrl, wpContentRoot) {
 	let parsedUrl;
 	try {
@@ -48,7 +106,7 @@ async function getLocalSourcePath(imageUrl, wpContentRoot) {
 
 	const rawPath = imageUrl.match(/^https?:\/\/[^/?#]*(\/[^?#]*)?/i)?.[1] ?? '/';
 	if (!['http:', 'https:'].includes(parsedUrl.protocol) || !rawPath.startsWith('/wp-content/')) {
-		throw new Error(`Image URL is outside wp-content: ${imageUrl}.`);
+		throw new ImageOutsideWpContentError(`Image URL is outside wp-content: ${imageUrl}.`);
 	}
 
 	const rawSegments = rawPath.slice('/wp-content/'.length).split('/');

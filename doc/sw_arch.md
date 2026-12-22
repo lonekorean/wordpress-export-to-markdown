@@ -76,6 +76,10 @@ may invoke the wizard only for omitted prompted values. Commander defaults are
 removed for wizard-controlled questions when the wizard is enabled, allowing
 the wizard to supply the value instead.
 
+The `--validate` intake control requires `--yaml`, performs the same YAML and
+cross-option validation without starting the wizard or conversion, prints the
+effective configuration, and exits before XML parsing and writing.
+
 ## Source Modules
 
 ### `src/intake.js`

@@ -30,13 +30,22 @@ export class YamlConfigError extends Error {
 export async function getConfig() {
 	// check command line for any config options
 	const commandLineQuestions = questions.load();
-	const { answers: commandLineAnswers, yamlFilename, explicitlySet } = getCommandLineAnswers(commandLineQuestions);
+	const { answers: commandLineAnswers, yamlFilename, explicitlySet, validate } = getCommandLineAnswers(commandLineQuestions);
 
 	if (yamlFilename) {
-		const yamlAnswers = await getYamlAnswers(yamlFilename, commandLineQuestions);
+		const yamlAnswers = await getYamlAnswers(yamlFilename, commandLineQuestions, validate);
 		validateImageConfiguration(yamlAnswers, new Set(Object.keys(yamlAnswers).filter((key) => key === 'imageGetter' || key === 'imageDir')));
 		Object.assign(shared.config, yamlAnswers);
+		if (validate) {
+			console.log('\nValidated configuration:');
+			console.log(JSON.stringify(shared.config, null, 2));
+			return true;
+		}
 		return;
+	}
+
+	if (validate) {
+		commander.program.error('error: --validate requires --yaml <filename>.');
 	}
 
 	let wizardAnswers;
@@ -83,20 +92,23 @@ function getCommandLineAnswers(questions) {
 		commander.program.addOption(option);
 	});
 	commander.program.addOption(new commander.Option('--yaml <filename>', 'Load runtime configuration from a YAML file'));
+	commander.program.addOption(new commander.Option('--validate', 'Validate the YAML configuration and exit'));
 
 	const commandLineArguments = process.argv.slice(2);
 	const yamlRequested = commandLineArguments.some((argument) => argument === '--yaml' || argument.startsWith('--yaml='));
 	const helpRequested = commandLineArguments.includes('--help') || commandLineArguments.includes('-h');
 	const explicitlySetRuntimeOptions = commandLineArguments
 		.filter((argument) => argument.startsWith('--'))
-		.filter((argument) => !(argument === '--yaml' || argument.startsWith('--yaml=')) && argument !== '--help');
+		.filter((argument) => !(argument === '--yaml' || argument.startsWith('--yaml=')) && !['--help', '--validate'].includes(argument));
 	if (yamlRequested && !helpRequested && explicitlySetRuntimeOptions.length > 0) {
 		commander.program.error(`error: --yaml cannot be used with runtime options: ${explicitlySetRuntimeOptions.map((argument) => argument.split('=')[0]).join(', ')}`);
 	}
 
 	const answers = commander.program.parse().opts();
 	const yamlFilename = answers.yaml;
+	const validate = answers.validate === true;
 	delete answers.yaml;
+	delete answers.validate;
 
 	if (yamlFilename) {
 		const explicitlySet = questions
@@ -105,7 +117,7 @@ function getCommandLineAnswers(questions) {
 		if (explicitlySet.length > 0) {
 			commander.program.error(`error: --yaml cannot be used with runtime options: ${explicitlySet.join(', ')}`);
 		}
-		return { answers, yamlFilename, explicitlySet: new Set() };
+		return { answers, yamlFilename, explicitlySet: new Set(), validate };
 	}
 
 	// do some post-processing on the answers
@@ -131,6 +143,7 @@ function getCommandLineAnswers(questions) {
 	return {
 		answers,
 		yamlFilename,
+		validate,
 		explicitlySet: new Set(questions
 			.filter((question) => commander.program.getOptionValueSource(shared.camelCase(question.name)) === 'cli')
 			.map((question) => shared.camelCase(question.name)))
@@ -190,7 +203,7 @@ export async function getWizardAnswers(questions, commandLineAnswers) {
 	return answers;
 }
 
-async function getYamlAnswers(filename, questionDefinitions) {
+async function getYamlAnswers(filename, questionDefinitions, skipWizard = false) {
 	let contents;
 	try {
 		contents = await fs.promises.readFile(path.resolve(filename), 'utf8');
@@ -238,13 +251,17 @@ async function getYamlAnswers(filename, questionDefinitions) {
 		yamlAnswers.wizard = false;
 	}
 
-	const wizardQuestions = yamlAnswers.wizard
+	const wizardQuestions = !skipWizard && yamlAnswers.wizard
 		? questionDefinitions.filter((question) => question.prompt && !(shared.camelCase(question.name) in yamlAnswers))
 		: [];
 	let wizardAnswers = {};
 	if (yamlAnswers.wizard) {
-		shared.logHeading('Starting wizard');
-		wizardAnswers = await getWizardAnswers(wizardQuestions, yamlAnswers);
+		if (skipWizard) {
+			console.log('\nSkipping wizard during validation...');
+		} else {
+			shared.logHeading('Starting wizard');
+			wizardAnswers = await getWizardAnswers(wizardQuestions, yamlAnswers);
+		}
 	} else {
 		shared.logHeading('Skipping wizard');
 	}

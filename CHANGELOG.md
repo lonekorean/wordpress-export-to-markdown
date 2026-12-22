@@ -3,7 +3,7 @@
 This changelog describes changes in this fork compared with upstream
 `lonekorean/wordpress-export-to-markdown` at version `3.0.6`.
 
-This fork is version `3.1.0` with no breaking changes.
+This fork is version `3.1.1` with no breaking changes.
 
 This fork is tested on node version 26.15.0 and pnpm 12.29.0.
 
@@ -32,8 +32,12 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
   symlink/junction containment checks.
 - Added script-side curl checks, redirects, HTTP failure handling, temporary
   files, delays, TLS behavior, existing-file skips, and failure aggregation.
-- Added image destination collision detection for alternative getters.
+- Added deterministic suffixes for distinct image URLs that share a
+  destination filename, with Markdown references updated accordingly.
 - Preserved Axios downloading as the default when no getter is selected.
+- Added Axios fallback for `dir` mode URLs outside `/wp-content/`.
+- Failed fallback downloads now generate `failed_fetches.bat` on Windows or
+  `failed_fetches.sh` on other platforms with retryable curl commands.
 
 ### Gutenberg image processing
 
@@ -53,6 +57,14 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
   `/posts/...` and `/pages/...` Markdown links.
 - Uses `<wp:base_blog_url>` from the WordPress export to identify local links.
 - Leaves external links and the existing behavior unchanged when disabled.
+
+### YAML validation
+
+- Added `--validate --yaml <filename>` to validate YAML configuration without
+  parsing or writing.
+- Reports YAML syntax, value, input-file, and `image-dir` errors with a
+  nonzero exit status.
+- Prints the effective validated configuration when validation succeeds.
 
 ### Package management and documentation
 

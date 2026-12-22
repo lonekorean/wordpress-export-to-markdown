@@ -64,6 +64,47 @@ describe('YAML configuration', () => {
 		assert.notEqual(mixedResult.status, 0);
 		assert.match(mixedResult.stderr, /--yaml cannot be used with runtime options/);
 	});
+
+	test('validates YAML and exits before conversion', () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wordpress-yaml-'));
+		temporaryDirectories.push(root);
+		const inputPath = path.join(root, 'export.xml');
+		const configPath = path.join(root, 'config.yaml');
+		fs.writeFileSync(inputPath, '<rss><channel><item /></channel></rss>');
+		fs.writeFileSync(configPath, [
+			'input: export.xml',
+			'output: output',
+			'save-images: none',
+			'wizard: false',
+			'frontmatter-fields: [title]',
+			''
+		].join('\n'));
+
+		const result = spawnSync(process.execPath, [appPath, '--validate', '--yaml', configPath], {
+			cwd: root,
+			encoding: 'utf8'
+		});
+
+		assert.equal(result.status, 0);
+		assert.match(result.stdout, /Validated configuration:/);
+		assert.match(result.stdout, /"input":/);
+		assert.equal(fs.existsSync(path.join(root, 'output')), false);
+	});
+
+	test('reports missing YAML input during validation', () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wordpress-yaml-'));
+		temporaryDirectories.push(root);
+		const configPath = path.join(root, 'config.yaml');
+		fs.writeFileSync(configPath, 'input: missing.xml\nwizard: false\n');
+
+		const result = spawnSync(process.execPath, [appPath, '--validate', '--yaml', configPath], {
+			cwd: root,
+			encoding: 'utf8'
+		});
+
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /File not found/);
+	});
 });
 
 const validXml = `<rss version="2.0"><channel><title>Test</title><wp:base_blog_url>https://sukellus.ianleiman.com</wp:base_blog_url><item><title>Hello YAML</title><link>https://example.com/hello</link><pubDate>Wed, 01 Jan 2020 00:00:00 GMT</pubDate><content:encoded><![CDATA[<p><a href="https://sukellus.ianleiman.com/local-post/" data-type="post">Hello local</a></p>]]></content:encoded><wp:post_id>1</wp:post_id><wp:post_name>hello-yaml</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type></item></channel></rss>`;

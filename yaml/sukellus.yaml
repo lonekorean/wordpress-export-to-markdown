@@ -1,0 +1,28 @@
+# Configuration for WordPress Export to Markdown tool
+# sukellus.ianleiman.com
+input: D:\OneDrive\Documents\0DOC\Webbipalvelin\2026\ianinsukellusblogi.WordPress.2026-12-22.xml
+output: D:\OneDrive\Documents\0DOC\Webbipalvelin\2026\sukellus
+post-folders: false
+prefix-date: true
+#date-folders: year-month
+save-images: all
+wizard: false
+frontmatter-fields:
+  - title
+  - "date:created"
+  - categories
+  - tags
+  - coverImage
+  - draft
+request-delay: 500
+write-delay: 25
+timezone: utc
+include-time: false
+date-format: ""
+quote-date: false
+strict-ssl: true
+image-getter: dir
+# Required only when image-getter is dir:
+image-dir: Y:\www\ianleiman
+convert-local-link: true
+gutenberg: clean
