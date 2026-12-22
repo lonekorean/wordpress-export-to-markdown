@@ -27,7 +27,8 @@ describe('YAML configuration', () => {
 		fs.writeFileSync(path.join(configDirectory, 'config.yaml'), [
 			'input: export.xml',
 			'output: output',
-			'save-images: none',
+			'save-images: all',
+			'image-getter: shell',
 			'wizard: false',
 			'frontmatter-fields:',
 			'  - title',
@@ -44,6 +45,7 @@ describe('YAML configuration', () => {
 		const output = fs.readFileSync(path.join(workingDirectory, 'output', 'posts', 'hello-yaml', 'index.md'), 'utf8');
 		assert.match(output, /title: "Hello YAML"/);
 		assert.match(output, /created: 2020-01-01/);
+		assert.ok(fs.existsSync(path.join(workingDirectory, 'output', 'download-images.sh')));
 	});
 
 	test('rejects unknown keys and mixed runtime sources', () => {

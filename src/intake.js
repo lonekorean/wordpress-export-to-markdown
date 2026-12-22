@@ -30,10 +30,11 @@ export class YamlConfigError extends Error {
 export async function getConfig() {
 	// check command line for any config options
 	const commandLineQuestions = questions.load();
-	const { answers: commandLineAnswers, yamlFilename } = getCommandLineAnswers(commandLineQuestions);
+	const { answers: commandLineAnswers, yamlFilename, explicitlySet } = getCommandLineAnswers(commandLineQuestions);
 
 	if (yamlFilename) {
 		const yamlAnswers = await getYamlAnswers(yamlFilename, commandLineQuestions);
+		validateImageConfiguration(yamlAnswers, new Set(Object.keys(yamlAnswers).filter((key) => key === 'imageGetter' || key === 'imageDir')));
 		Object.assign(shared.config, yamlAnswers);
 		return;
 	}
@@ -51,7 +52,9 @@ export async function getConfig() {
 		shared.logHeading('Skipping wizard');
 	}
 
-	Object.assign(shared.config, commandLineAnswers, wizardAnswers);
+	const effectiveAnswers = { ...commandLineAnswers, ...wizardAnswers };
+	validateImageConfiguration(effectiveAnswers, explicitlySet);
+	Object.assign(shared.config, effectiveAnswers);
 }
 
 function getCommandLineAnswers(questions) {
@@ -97,12 +100,12 @@ function getCommandLineAnswers(questions) {
 
 	if (yamlFilename) {
 		const explicitlySet = questions
-			.filter((question) => commander.program.getOptionValueSource(shared.camelCase(question.name)) !== 'default')
+			.filter((question) => commander.program.getOptionValueSource(shared.camelCase(question.name)) === 'cli')
 			.map((question) => '--' + question.name);
 		if (explicitlySet.length > 0) {
 			commander.program.error(`error: --yaml cannot be used with runtime options: ${explicitlySet.join(', ')}`);
 		}
-		return { answers, yamlFilename };
+		return { answers, yamlFilename, explicitlySet: new Set() };
 	}
 
 	// do some post-processing on the answers
@@ -125,7 +128,13 @@ function getCommandLineAnswers(questions) {
 		}
 	}
 
-	return { answers, yamlFilename };
+	return {
+		answers,
+		yamlFilename,
+		explicitlySet: new Set(questions
+			.filter((question) => commander.program.getOptionValueSource(shared.camelCase(question.name)) === 'cli')
+			.map((question) => shared.camelCase(question.name)))
+	};
 }
 
 export async function getWizardAnswers(questions, commandLineAnswers) {
@@ -251,12 +260,60 @@ async function getYamlAnswers(filename, questionDefinitions) {
 		if (key === 'wizard') {
 			value = false;
 		}
+		if (value === undefined) {
+			continue;
+		}
 		effectiveAnswers[key] = normalize(value, question.type, (errorMessage) => {
 			throw new Error(errorMessage);
 		});
 	}
 
 	return effectiveAnswers;
+}
+
+function validateImageConfiguration(config, explicitlySet) {
+	const getter = config.imageGetter;
+	const imageDir = config.imageDir;
+	const getterWasExplicit = explicitlySet.has('imageGetter');
+
+	if (getterWasExplicit && config.saveImages === 'none') {
+		throw new YamlConfigError('An explicitly supplied image-getter cannot be used when save-images is none.');
+	}
+
+	if (getter !== undefined && !['bat', 'shell', 'dir'].includes(getter)) {
+		throw new YamlConfigError(`Unknown image-getter "${getter}". Choose bat, shell, or dir.`);
+	}
+
+	if (getter === 'dir') {
+		if (typeof imageDir !== 'string' || imageDir.trim().length === 0) {
+			throw new YamlConfigError('image-dir is required and must be a non-empty directory when image-getter is dir.');
+		}
+
+		const resolvedImageDir = path.resolve(imageDir);
+		let imageDirStat;
+		try {
+			imageDirStat = fs.statSync(resolvedImageDir);
+		} catch (ex) {
+			throw new YamlConfigError(`Image directory not found at ${resolvedImageDir}.`, ex);
+		}
+		if (!imageDirStat.isDirectory()) {
+			throw new YamlConfigError(`Image directory is not a directory: ${resolvedImageDir}.`);
+		}
+
+		const wpContentPath = path.join(resolvedImageDir, 'wp-content');
+		let wpContentStat;
+		try {
+			wpContentStat = fs.statSync(wpContentPath);
+		} catch (ex) {
+			throw new YamlConfigError(`wp-content directory not found at ${wpContentPath}.`, ex);
+		}
+		if (!wpContentStat.isDirectory()) {
+			throw new YamlConfigError(`wp-content path is not a directory: ${wpContentPath}.`);
+		}
+		config.imageDir = resolvedImageDir;
+	} else if (imageDir !== undefined) {
+		throw new YamlConfigError('image-dir can only be used with image-getter=dir.');
+	}
 }
 
 function normalizeYamlValue(value, question) {

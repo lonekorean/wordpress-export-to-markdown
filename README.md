@@ -269,19 +269,69 @@ include-time: false
 date-format: ""
 quote-date: false
 strict-ssl: true
+image-getter: shell
+# Required only when image-getter is dir:
+# image-dir: /backups/mysite
 ```
 
 Omitted values use the normal option defaults, except that `wizard` defaults
 to `false` in YAML mode. The defaults are `export.xml`, `output`, `true`,
 `false`, `none`, `all`, `false`, `title,date,categories,tags,coverImage,draft`,
 `500`, `25`, `utc`, `false`, an empty date format, `false`, and `true`,
-respectively, in the order shown above. Set `wizard: true` to prompt only for
-prompted values omitted from the file; YAML values always take precedence.
+respectively, in the order shown above. `image-getter` is omitted by default,
+which selects the normal Axios downloader, and `image-dir` is omitted unless
+the `dir` getter is selected. Set `wizard: true` to prompt only for prompted
+values omitted from the file; YAML values always take precedence.
+
+The additional YAML keys are:
+
+- `image-getter`: `bat`, `shell`, or `dir`.
+- `image-dir`: a path to the parent directory containing `wp-content`; it is
+  required when `image-getter: dir` and forbidden for the other getters.
 
 `--yaml` cannot be combined with any other runtime option. `--help` remains
 available. Unknown keys, duplicate keys, invalid types or values, malformed
 or empty YAML, multiple documents, and invalid frontmatter fields are rejected
 before conversion and return a nonzero exit status.
+
+## Alternative Image Getters
+
+By default, images are downloaded with Axios during conversion. Advanced
+configurations can select another image getter:
+
+```
+npx wordpress-export-to-markdown --wizard=false --save-images=all --image-getter=bat
+npx wordpress-export-to-markdown --wizard=false --save-images=scraped --image-getter=shell
+npx wordpress-export-to-markdown --wizard=false --save-images=all --image-getter=dir --image-dir="C:\backups\mysite"
+```
+
+- `--image-getter=bat` writes `download-images.bat` in the output directory.
+- `--image-getter=shell` writes `download-images.sh` in the output directory.
+- `--image-getter=dir` copies images from a local WordPress content tree.
+- `--image-dir` is required only with `dir`. It is the **parent** of
+  `wp-content`, so a URL such as
+  `https://example.org/wp-content/uploads/2022/photo.jpg` is read from
+  `<image-dir>/wp-content/uploads/2022/photo.jpg`.
+
+The batch and shell modes write Markdown normally but do not make image
+requests. Run the generated script after conversion. The scripts can be run
+from any working directory, skip files that already exist, use temporary files
+until downloads succeed, follow redirects, fail on HTTP errors, and continue
+after an individual failure. They report a nonzero status if any operation
+fails. `curl` is required on the target machine; Windows batch files also
+require Windows PowerShell. The shell script uses `sleep` for fractional
+second delays, while the batch file uses PowerShell's millisecond delay.
+`request-delay` is applied between sequential requests in generated scripts.
+The `strict-ssl=false` option adds curl's insecure TLS flag.
+
+Local directory mode makes no network requests. It maps only absolute HTTP(S)
+URLs below `/wp-content/`, preserves the complete path below that directory,
+rejects unsafe or malformed paths, prevents symlink/junction escapes, and
+continues after missing or unreadable source files. Image files are never
+overwritten. An explicitly supplied image getter cannot be used with
+`save-images=none`; an omitted getter with `save-images=none` remains valid.
+The output script is also rejected if a script with the same name already
+exists.
 
 ## Local Development
 

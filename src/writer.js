@@ -5,6 +5,7 @@ import http from 'http';
 import https from 'https';
 import * as luxon from 'luxon';
 import path from 'path';
+import * as imageGetters from './image-getters.js';
 import * as shared from './shared.js';
 
 export async function writeFilesPromise(posts) {
@@ -117,7 +118,7 @@ async function writeImageFilesPromise(posts) {
 	// collect image data from all posts into a single flattened array of payloads
 	let existingCount = 0;
 	let delay = 0;
-	const payloads = posts.flatMap((post) => {
+	const candidates = posts.flatMap((post) => {
 		const postPath = shared.buildPostPath(post);
 		const imagesDir = path.join(path.dirname(postPath), 'images');
 		return post.imageUrls.flatMap((imageUrl) => {
@@ -126,7 +127,13 @@ async function writeImageFilesPromise(posts) {
 			if (checkFile(destinationPath)) {
 				// already exists, don't need to save again
 				existingCount++;
-				return [];
+				return [{
+					item: imageUrl,
+					type: 'image',
+					name: filename,
+					destinationPath,
+					existing: true
+				}];
 			} else {
 				const payload = {
 					item: imageUrl,
@@ -135,14 +142,45 @@ async function writeImageFilesPromise(posts) {
 					destinationPath,
 					delay
 				};
-				delay += shared.config.requestDelay;
+				if (!shared.config.imageGetter) {
+					delay += shared.config.requestDelay;
+				}
 				return [payload];
 			}
 		});
 	});
 
+	let payloads = candidates.filter((payload) => !payload.existing);
+	if (shared.config.imageGetter) {
+		const seenDestinations = new Map();
+		candidates.forEach((payload) => {
+			const key = path.resolve(payload.destinationPath);
+			const previous = seenDestinations.get(key);
+			if (!previous) {
+				seenDestinations.set(key, payload.item);
+				return;
+			}
+			if (previous !== payload.item) {
+				throw new Error(`Image destination collision at ${payload.destinationPath} for URLs "${previous}" and "${payload.item}".`);
+			}
+		});
+		const seenPayloads = new Set();
+		payloads = payloads.filter((payload) => {
+			const key = path.resolve(payload.destinationPath) + '\0' + payload.item;
+			if (seenPayloads.has(key)) {
+				return false;
+			}
+			seenPayloads.add(key);
+			return true;
+		});
+	}
+
 	logSavingMessage('images', existingCount, payloads.length);
-	if (payloads.length > 0) {
+	if (shared.config.imageGetter === 'dir') {
+		await imageGetters.copyImages(payloads);
+	} else if (shared.config.imageGetter === 'bat' || shared.config.imageGetter === 'shell') {
+		await imageGetters.writeDownloadScript(payloads);
+	} else if (payloads.length > 0) {
 		await processPayloadsPromise(payloads, loadImageFilePromise);
 	}
 }

@@ -153,6 +153,30 @@ export function load() {
 			type: 'boolean',
 			description: 'Use strict SSL',
 			default: true
+		},
+		{
+			name: 'image-getter',
+			type: 'choice',
+			description: 'Alternative image getter',
+			choices: [
+				{
+					name: 'Batch file',
+					value: 'bat'
+				},
+				{
+					name: 'Shell script',
+					value: 'shell'
+				},
+				{
+					name: 'Local directory',
+					value: 'dir'
+				}
+			]
+		},
+		{
+			name: 'image-dir',
+			type: 'folder-path',
+			description: 'Parent directory containing wp-content'
 		}
 	];
 }

@@ -61,6 +61,7 @@ Important configuration groups are:
 - Input and output: `input`, `output`
 - Output layout: `postFolders`, `prefixDate`, `dateFolders`
 - Image handling: `saveImages`, `requestDelay`, `strictSsl`
+- Alternative image acquisition: `imageGetter`, `imageDir`
 - Frontmatter: `frontmatterFields`, `timezone`, `includeTime`, `dateFormat`, `quoteDate`
 - File-writing behavior: `writeDelay`
 - Interactive behavior: `wizard`
@@ -95,6 +96,10 @@ It uses:
 - `@inquirer/prompts` through the question definitions in `questions.js`.
 - Chalk for terminal formatting.
 - YAML for safe configuration parsing.
+
+Intake validates the relationship between `image-getter`, `image-dir`, and
+`save-images` before XML parsing. The default Axios getter is represented by an
+omitted `imageGetter`; `bat`, `shell`, and `dir` are advanced alternatives.
 - Luxon for date-based sample paths.
 - Shared normalizers for option values.
 
@@ -232,6 +237,25 @@ Images use Axios with:
 - `arraybuffer` response data.
 - Optional HTTP/HTTPS agents that disable certificate verification.
 - Existing-file detection and generated filename sanitization.
+
+Image payloads are planned once with the source URL and existing destination
+layout. The default path dispatches to Axios as before. `dir` dispatches to
+the local source mapper and copier, while `bat` and `shell` generate
+platform-specific download scripts after Markdown files are written. Script
+payloads use output-root-relative destinations and are never executed by the
+application.
+
+### `src/image-getters.js`
+
+Implements the alternative image acquisition modes:
+
+- Validates `/wp-content/` URL mapping and copies regular files from a local
+  WordPress content tree with symlink/junction containment checks.
+- Generates Windows batch files backed by encoded Windows PowerShell and
+  POSIX shell scripts with target-specific quoting, curl options, delays,
+  temporary files, and failure aggregation.
+- Reports per-image failures while continuing other work and refuses to
+  overwrite an existing generated script.
 
 ### `src/shared.js`
 
