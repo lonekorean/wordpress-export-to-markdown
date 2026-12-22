@@ -177,6 +177,21 @@ export function load() {
 			name: 'image-dir',
 			type: 'folder-path',
 			description: 'Parent directory containing wp-content'
+		},
+		{
+			name: 'gutenberg',
+			type: 'choice',
+			description: 'Gutenberg image handling',
+			choices: [
+				{
+					name: 'Clean image Markdown',
+					value: 'clean'
+				},
+				{
+					name: 'Clean image Markdown with source comment',
+					value: 'source'
+				}
+			]
 		}
 	];
 }

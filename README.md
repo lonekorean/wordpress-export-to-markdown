@@ -344,6 +344,22 @@ overwritten. An explicitly supplied image getter cannot be used with
 The output script is also rejected if a script with the same name already
 exists.
 
+### Gutenberg image handling
+
+Use `--gutenberg=clean` to convert Gutenberg `wp:image` blocks into regular
+Markdown image links using the caption as the alt text. Use
+`--gutenberg=source` to add the original image URL after the cleaned image as
+an HTML comment:
+
+```
+![Caption](images/photo.jpg)
+<!-- source: https://example.com/wp-content/uploads/photo.jpg -->
+```
+
+The same setting can be placed in YAML as `gutenberg: clean` or
+`gutenberg: source`. If omitted, Gutenberg blocks retain the existing
+conversion behavior.
+
 ## Local Development
 
 You can install and run this script locally if you want to tinker with it:

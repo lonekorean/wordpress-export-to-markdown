@@ -114,6 +114,11 @@ export function getPostContent(content) {
 	// without mucking up content inside of other elements (like <code> blocks)
 	content = content.replace(/(\r?\n){2}/g, '\n<div></div>\n');
 
+	const gutenbergReplacements = [];
+	if (shared.config.gutenberg) {
+		content = convertGutenbergImages(content, gutenbergReplacements);
+	}
+
 	if (shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all') {
 		// writeImageFile() will save all content images to a relative /images
 		// folder so update references in post content to match
@@ -137,5 +142,53 @@ export function getPostContent(content) {
 	// collapse excessive newlines (can happen with a lot of <div>)
 	content = content.replace(/(\r?\n){3,}/g, '\n\n');
 
+	gutenbergReplacements.forEach(({ marker, markdown }) => {
+		content = content.replace(marker, markdown);
+	});
+
 	return content;
+}
+
+function convertGutenbergImages(content, replacements) {
+	return content.replace(/<!--\s*wp:image\b[\s\S]*?-->\s*([\s\S]*?)\s*<!--\s*\/wp:image\s*-->/gi, (block, blockContent) => {
+		const imageMatch = blockContent.match(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
+		if (!imageMatch) {
+			return block;
+		}
+
+		const imageUrl = imageMatch[1];
+		const linkMatch = blockContent.match(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i);
+		const sourceUrl = linkMatch?.[1] ?? imageUrl;
+		const captionMatch = blockContent.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i);
+		const altMatch = imageMatch[0].match(/\balt=["']([^"']*)["']/i);
+		const captionHtml = captionMatch?.[1] ?? altMatch?.[1] ?? '';
+		const caption = turndownService.turndown(captionHtml).trim();
+		const filename = shared.getFilenameFromUrl(imageUrl);
+		const imagePath = shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all'
+			? 'images/' + filename
+			: imageUrl;
+		const marker = `WETMGutenbergImage${replacements.length}`;
+		const sourceComment = shared.config.gutenberg === 'source'
+			? `\n<!-- source: ${sourceUrl} -->`
+			: '';
+
+		replacements.push({
+			marker,
+			markdown: `![${escapeMarkdownText(caption)}](${escapeMarkdownUrl(imagePath)})${sourceComment}`
+		});
+		return `\n\n${marker}\n\n`;
+	});
+}
+
+function escapeMarkdownText(value) {
+	return value.replace(/([\\[\]])/g, '\\$1');
+}
+
+function escapeMarkdownUrl(value) {
+	return value.replace(/[()\\\s]/g, (character) => {
+		if (character === ' ') {
+			return '%20';
+		}
+		return '\\' + character;
+	});
 }

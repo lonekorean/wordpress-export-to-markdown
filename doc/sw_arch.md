@@ -62,6 +62,7 @@ Important configuration groups are:
 - Output layout: `postFolders`, `prefixDate`, `dateFolders`
 - Image handling: `saveImages`, `requestDelay`, `strictSsl`
 - Alternative image acquisition: `imageGetter`, `imageDir`
+- Gutenberg image handling: `gutenberg`
 - Frontmatter: `frontmatterFields`, `timezone`, `includeTime`, `dateFormat`, `quoteDate`
 - File-writing behavior: `writeDelay`
 - Interactive behavior: `wizard`
@@ -174,6 +175,12 @@ Converts WordPress HTML post bodies to Markdown.
 Main export:
 
 - `getPostContent(content)` - Applies preprocessing and returns translated Markdown.
+
+When `shared.config.gutenberg` is `clean` or `source`, Gutenberg
+`wp:image` blocks are converted before normal image URL rewriting. The image
+caption becomes the Markdown alt text; `source` additionally emits the
+original image URL as an HTML comment. With the setting omitted, the existing
+Turndown conversion is unchanged.
 
 A reusable Turndown service is initialized once. Its rules:
 
