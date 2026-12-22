@@ -35,4 +35,7 @@ import * as writer from './src/writer.js';
 	// sad goodbye
 	console.log('\nSomething went wrong, execution halted early.');
 	console.error(ex);
+	if (ex?.exitCode) {
+		process.exitCode = ex.exitCode;
+	}
 });

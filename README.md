@@ -155,19 +155,19 @@ Time (in milliseconds) to wait between requesting image files. Increasing this m
 
 Allowed values:
 
-- Any positive integer.
+- Any non-negative integer.
 
 ### Delay between writing markdown files?
 
 ```
---write-delay=10
+--write-delay=25
 ```
 
 Time (in milliseconds) to wait between saving Markdown files. Increasing this might help if your file system becomes overloaded.
 
 Allowed values:
 
-- Any positive integer.
+- Any non-negative integer.
 
 ### Timezone to apply to date?
 
@@ -231,6 +231,57 @@ Allowed values:
 
 - `true` - Use strict SSL. This is the safer option.
 - `false` - Don't use strict SSL. This will let you avoid the "self-signed certificate" error when working with a self-signed server. Just make sure you know what you're doing.
+
+## YAML Configuration
+
+For unattended runs, or to keep a complete configuration in source control, use
+`--yaml` with a YAML file:
+
+```
+npx wordpress-export-to-markdown --yaml config.yaml
+```
+
+The file is a flat mapping using the option names without their leading `--`.
+YAML booleans, integers, and sequences must use their native YAML types. Paths
+are resolved relative to the directory where the command is run, not relative
+to the configuration file. The input file must already exist; the output
+directory is created as needed.
+
+```yaml
+input: export.xml
+output: output
+post-folders: true
+prefix-date: false
+date-folders: year-month
+save-images: none
+wizard: false
+frontmatter-fields:
+  - title
+  - "date:created"
+  - categories
+  - tags
+  - coverImage
+  - draft
+request-delay: 500
+write-delay: 25
+timezone: utc
+include-time: false
+date-format: ""
+quote-date: false
+strict-ssl: true
+```
+
+Omitted values use the normal option defaults, except that `wizard` defaults
+to `false` in YAML mode. The defaults are `export.xml`, `output`, `true`,
+`false`, `none`, `all`, `false`, `title,date,categories,tags,coverImage,draft`,
+`500`, `25`, `utc`, `false`, an empty date format, `false`, and `true`,
+respectively, in the order shown above. Set `wizard: true` to prompt only for
+prompted values omitted from the file; YAML values always take precedence.
+
+`--yaml` cannot be combined with any other runtime option. `--help` remains
+available. Unknown keys, duplicate keys, invalid types or values, malformed
+or empty YAML, multiple documents, and invalid frontmatter fields are rejected
+before conversion and return a nonzero exit status.
 
 ## Local Development
 

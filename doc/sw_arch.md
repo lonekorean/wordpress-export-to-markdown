@@ -65,7 +65,13 @@ Important configuration groups are:
 - File-writing behavior: `writeDelay`
 - Interactive behavior: `wizard`
 
-Configuration may come from command-line options or wizard answers. Commander defaults are removed for wizard-controlled questions when the wizard is enabled, allowing the wizard to supply the value instead.
+Configuration may come from command-line options, wizard answers, or a YAML
+file selected with `--yaml`. YAML is an exclusive runtime configuration
+source: it cannot be combined with other runtime options, uses the same
+question definitions and defaults (with `wizard` defaulting to `false`), and
+may invoke the wizard only for omitted prompted values. Commander defaults are
+removed for wizard-controlled questions when the wizard is enabled, allowing
+the wizard to supply the value instead.
 
 ## Source Modules
 
@@ -79,11 +85,16 @@ Main exports:
 - `getWizardAnswers(questions, commandLineAnswers)` - Displays the selected interactive prompts and collects/validates answers.
 - `buildSamplePostPath(overrideConfig)` - Builds an example post path for wizard descriptions.
 
+It also reads and validates YAML documents, including duplicate-key and
+multiple-document rejection, strict value types, known configuration keys, and
+frontmatter field aliases.
+
 It uses:
 
 - Commander for command-line parsing and validation.
 - `@inquirer/prompts` through the question definitions in `questions.js`.
 - Chalk for terminal formatting.
+- YAML for safe configuration parsing.
 - Luxon for date-based sample paths.
 - Shared normalizers for option values.
 
@@ -300,6 +311,7 @@ The direct runtime dependencies declared in `package.json` are:
 | `luxon` | Parses post dates and formats date folders/frontmatter |
 | `turndown` | Converts HTML post content to Markdown |
 | `xml2js` | Parses WordPress RSS/XML and strips namespace prefixes |
+| `yaml` | Parses runtime YAML configuration files |
 
 Node.js built-in modules are also used:
 

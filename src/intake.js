@@ -1,7 +1,9 @@
 import chalk from 'chalk';
 import * as commander from 'commander';
+import fs from 'fs';
 import * as luxon from 'luxon';
 import path from 'path';
+import * as YAML from 'yaml';
 import * as normalizers from './normalizers.js';
 import * as questions from './questions.js';
 import * as shared from './shared.js';
@@ -17,10 +19,24 @@ const promptTheme = {
 	}
 };
 
+export class YamlConfigError extends Error {
+	constructor(message, cause) {
+		super(message, { cause });
+		this.name = 'YamlConfigError';
+		this.exitCode = 1;
+	}
+}
+
 export async function getConfig() {
 	// check command line for any config options
 	const commandLineQuestions = questions.load();
-	const commandLineAnswers = getCommandLineAnswers(commandLineQuestions);
+	const { answers: commandLineAnswers, yamlFilename } = getCommandLineAnswers(commandLineQuestions);
+
+	if (yamlFilename) {
+		const yamlAnswers = await getYamlAnswers(yamlFilename, commandLineQuestions);
+		Object.assign(shared.config, yamlAnswers);
+		return;
+	}
 
 	let wizardAnswers;
 	if (commandLineAnswers.wizard) {
@@ -63,8 +79,31 @@ function getCommandLineAnswers(questions) {
 
 		commander.program.addOption(option);
 	});
+	commander.program.addOption(new commander.Option('--yaml <filename>', 'Load runtime configuration from a YAML file'));
+
+	const commandLineArguments = process.argv.slice(2);
+	const yamlRequested = commandLineArguments.some((argument) => argument === '--yaml' || argument.startsWith('--yaml='));
+	const helpRequested = commandLineArguments.includes('--help') || commandLineArguments.includes('-h');
+	const explicitlySetRuntimeOptions = commandLineArguments
+		.filter((argument) => argument.startsWith('--'))
+		.filter((argument) => !(argument === '--yaml' || argument.startsWith('--yaml=')) && argument !== '--help');
+	if (yamlRequested && !helpRequested && explicitlySetRuntimeOptions.length > 0) {
+		commander.program.error(`error: --yaml cannot be used with runtime options: ${explicitlySetRuntimeOptions.map((argument) => argument.split('=')[0]).join(', ')}`);
+	}
 
 	const answers = commander.program.parse().opts();
+	const yamlFilename = answers.yaml;
+	delete answers.yaml;
+
+	if (yamlFilename) {
+		const explicitlySet = questions
+			.filter((question) => commander.program.getOptionValueSource(shared.camelCase(question.name)) !== 'default')
+			.map((question) => '--' + question.name);
+		if (explicitlySet.length > 0) {
+			commander.program.error(`error: --yaml cannot be used with runtime options: ${explicitlySet.join(', ')}`);
+		}
+		return { answers, yamlFilename };
+	}
 
 	// do some post-processing on the answers
 	for (const [key, value] of Object.entries(answers)) {
@@ -86,7 +125,7 @@ function getCommandLineAnswers(questions) {
 		}
 	}
 
-	return answers;
+	return { answers, yamlFilename };
 }
 
 export async function getWizardAnswers(questions, commandLineAnswers) {
@@ -140,6 +179,120 @@ export async function getWizardAnswers(questions, commandLineAnswers) {
 	}
 
 	return answers;
+}
+
+async function getYamlAnswers(filename, questionDefinitions) {
+	let contents;
+	try {
+		contents = await fs.promises.readFile(path.resolve(filename), 'utf8');
+	} catch (ex) {
+		throw new YamlConfigError(`Unable to read YAML configuration file "${filename}". ${ex.message}`, ex);
+	}
+
+	let document;
+	try {
+		document = YAML.parseDocument(contents, { uniqueKeys: true });
+		if (document.errors.length > 0) {
+			throw document.errors[0];
+		}
+		if (!YAML.isMap(document.contents)) {
+			throw new Error('The YAML document must contain a mapping.');
+		}
+		if (document.contents.items.some((item) => item.key?.type !== 'PLAIN')) {
+			throw new Error('Configuration keys must be plain strings.');
+		}
+	} catch (ex) {
+		throw new YamlConfigError(`Invalid YAML configuration file "${filename}". ${ex.message}`, ex);
+	}
+
+	const source = document.toJS({ mapAsMap: false });
+	const definitionsByName = new Map(questionDefinitions.map((question) => [question.name, question]));
+	const unknownKeys = Object.keys(source).filter((key) => !definitionsByName.has(key));
+	if (unknownKeys.length > 0) {
+		throw new YamlConfigError(`Unknown YAML configuration key${unknownKeys.length === 1 ? '' : 's'}: ${unknownKeys.join(', ')}.`);
+	}
+
+	const yamlAnswers = {};
+	for (const question of questionDefinitions) {
+		if (!Object.prototype.hasOwnProperty.call(source, question.name)) {
+			continue;
+		}
+
+		try {
+			yamlAnswers[shared.camelCase(question.name)] = normalizeYamlValue(source[question.name], question);
+		} catch (ex) {
+			throw new YamlConfigError(`Invalid value for YAML key "${question.name}". ${ex.message}`, ex);
+		}
+	}
+
+	if (!Object.prototype.hasOwnProperty.call(yamlAnswers, 'wizard')) {
+		yamlAnswers.wizard = false;
+	}
+
+	const wizardQuestions = yamlAnswers.wizard
+		? questionDefinitions.filter((question) => question.prompt && !(shared.camelCase(question.name) in yamlAnswers))
+		: [];
+	let wizardAnswers = {};
+	if (yamlAnswers.wizard) {
+		shared.logHeading('Starting wizard');
+		wizardAnswers = await getWizardAnswers(wizardQuestions, yamlAnswers);
+	} else {
+		shared.logHeading('Skipping wizard');
+	}
+
+	const effectiveAnswers = { ...yamlAnswers, ...wizardAnswers };
+	for (const question of questionDefinitions) {
+		const key = shared.camelCase(question.name);
+		if (key in effectiveAnswers) {
+			continue;
+		}
+
+		let value = question.default;
+		if (key === 'wizard') {
+			value = false;
+		}
+		effectiveAnswers[key] = normalize(value, question.type, (errorMessage) => {
+			throw new Error(errorMessage);
+		});
+	}
+
+	return effectiveAnswers;
+}
+
+function normalizeYamlValue(value, question) {
+	if (question.type === 'boolean' && typeof value !== 'boolean') {
+		throw new Error('Must be a YAML boolean.');
+	}
+	if (question.type === 'integer' && (!Number.isInteger(value) || value < 0)) {
+		throw new Error('Must be a non-negative YAML integer.');
+	}
+	if ((question.type === 'string' || question.type === 'file-path' || question.type === 'folder-path') && typeof value !== 'string') {
+		throw new Error('Must be a YAML string.');
+	}
+	if (question.type === 'list') {
+		if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+			throw new Error('Must be a YAML sequence of strings.');
+		}
+		validateFrontmatterFields(value);
+		return value;
+	}
+	if (question.choices && !question.choices.some((choice) => choice.value === value)) {
+		throw new Error(`Must be one of: ${question.choices.map((choice) => choice.value).join(', ')}.`);
+	}
+
+	return normalize(value, question.type, (errorMessage) => {
+		throw new Error(errorMessage);
+	});
+}
+
+function validateFrontmatterFields(fields) {
+	const validFields = new Set(['author', 'categories', 'coverImage', 'date', 'draft', 'excerpt', 'id', 'slug', 'tags', 'title', 'type']);
+	for (const field of fields) {
+		const [name, alias, ...extra] = field.split(':');
+		if (!validFields.has(name) || extra.length > 0 || (alias !== undefined && alias.length === 0)) {
+			throw new Error(`Invalid frontmatter field "${field}".`);
+		}
+	}
 }
 
 function normalize(value, type, onError) {
