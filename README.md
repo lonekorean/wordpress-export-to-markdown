@@ -1,6 +1,6 @@
 # wordpress-export-to-markdown
 
-Converts a WordPress export XML file into Markdown files. This makes it easy to migrate from WordPress to a static site generator ([Eleventy](https://www.11ty.dev/), [Gatsby](https://www.gatsbyjs.com/), [Hugo](https://gohugo.io/), etc.).
+Javascript app that converts a WordPress export XML file into Markdown files. This makes it easy to migrate from WordPress to a static site generator such as [Eleventy](https://www.11ty.dev/), [Gatsby](https://www.gatsbyjs.com/), [Hugo](https://gohugo.io/), [Astro](https://astro.build/) etc...
 
 ![wordpress-export-to-markdown running in a terminal](https://github.com/user-attachments/assets/7ac1aa07-b6ee-46f4-ab49-291c1c45f350)
 
@@ -10,7 +10,9 @@ Converts a WordPress export XML file into Markdown files. This makes it easy to 
 - Also saves drafts, pages, and custom post types, if you have any.
 - Downloads images and updates references to them.
 - User-friendly wizard guides you through the process.
+- You can also use a YAML file to configure the various options
 - Lots of command line options for configuration, if needed.
+- Many options for image file downloading
 
 ## Quick Start
 
@@ -25,17 +27,22 @@ Then run this in your terminal:
 npx wordpress-export-to-markdown
 ```
 
-## Options
+## Options, YAML
 
-The script will start with a wizard to ask you a few questions.
+The app will start by default with a wizard to ask you a few questions.
 
-Optionally, you can provide answers to any of these questions via command line arguments, in which case the wizard will skip asking those questions. Here's an example:
+Optionally, you can provide answers to any of these questions via command line arguments or use YAML file to configure them. If using command line argument or YAML file, the wizard will skip asking those questions. Here's an example of using command line:
 
 ```
 npx wordpress-export-to-markdown --post-folders=false --prefix-date=true
 ```
 
 The questions are given below, including a snippet for each one showing its command line argument set to its default value.
+
+You can also use a YAML file to configure the options:
+```
+npx wordpress-export-to-markdown --yaml config.yaml
+```
 
 ### Path to WordPress export file?
 
@@ -95,7 +102,7 @@ Allowed values:
 --save-images=all
 ```
 
-Which images you want to download and save.
+Which images you want to download and save and how to get them.
 
 Allowed values:
 
@@ -104,9 +111,11 @@ Allowed values:
 - `all` - Save all images, essentially the results of `attached` and `scraped` combined.
 - `none` - Don't save any images.
 
+If you specify `all`, `attached` or `scraped` you can also configure if this app should download them from the WordPress site, or if you want to use a shell script or BAT file for that or direct file access. See section below for more detail.
+
 ## Advanced Options
 
-These are not included in the wizard, so you'll need to set them on the command line.
+These are not included in the wizard, so you'll need to set them on the command line or use YAML file.
 
 ### Use wizard?
 
@@ -296,7 +305,9 @@ before conversion and return a nonzero exit status.
 
 ## Alternative Image Getters
 
-By default, images are downloaded with Axios during conversion. Advanced
+By default, images are downloaded with Axios during conversion. As this can take a lot of time and also be interrupted by errors, there are also other alternatives so you can perform the downloading later.
+
+Advanced
 configurations can select another image getter:
 
 ```
@@ -324,7 +335,7 @@ second delays, while the batch file uses PowerShell's millisecond delay.
 `request-delay` is applied between sequential requests in generated scripts.
 The `strict-ssl=false` option adds curl's insecure TLS flag.
 
-Local directory mode makes no network requests. It maps only absolute HTTP(S)
+There is also a local directory mode that makes no network requests. It can be used if you have direct file access to the `/wp-content/` of the WordPress site. It maps only absolute HTTP(S)
 URLs below `/wp-content/`, preserves the complete path below that directory,
 rejects unsafe or malformed paths, prevents symlink/junction escapes, and
 continues after missing or unreadable source files. Image files are never
