@@ -63,6 +63,7 @@ Important configuration groups are:
 - Image handling: `saveImages`, `requestDelay`, `strictSsl`
 - Alternative image acquisition: `imageGetter`, `imageDir`
 - Gutenberg image handling: `gutenberg`
+- Local link conversion: `convertLocalLink`, `baseBlogUrl`
 - Frontmatter: `frontmatterFields`, `timezone`, `includeTime`, `dateFormat`, `quoteDate`
 - File-writing behavior: `writeDelay`
 - Interactive behavior: `wizard`
@@ -181,6 +182,10 @@ When `shared.config.gutenberg` is `clean` or `source`, Gutenberg
 caption becomes the Markdown alt text; `source` additionally emits the
 original image URL as an HTML comment. With the setting omitted, the existing
 Turndown conversion is unchanged.
+
+When `shared.config.convertLocalLink` is enabled, the parser obtains
+`baseBlogUrl` from `<wp:base_blog_url>` in the export and the translator
+rewrites same-host post and page anchors to relative Markdown destinations.
 
 A reusable Turndown service is initialized once. Its rules:
 

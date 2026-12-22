@@ -3,6 +3,10 @@
 This changelog describes changes in this fork compared with upstream
 `lonekorean/wordpress-export-to-markdown` at version `3.0.6`.
 
+This fork is version `3.1.0` with no breaking changes.
+
+This fork is tested on node version 26.15.0 and pnpm 12.29.0.
+
 ## Fork changes
 
 ### YAML runtime configuration
@@ -41,6 +45,14 @@ This changelog describes changes in this fork compared with upstream
 - Preserves the existing conversion behavior when the option is omitted.
 - Added equivalent YAML configuration support with `gutenberg: clean` and
   `gutenberg: source`.
+
+### Local link conversion
+
+- Added `--convert-local-link=true` and YAML `convert-local-link: true`.
+- Converts local post and page hyperlinks from canonical URLs to relative
+  `/posts/...` and `/pages/...` Markdown links.
+- Uses `<wp:base_blog_url>` from the WordPress export to identify local links.
+- Leaves external links and the existing behavior unchanged when disabled.
 
 ### Package management and documentation
 

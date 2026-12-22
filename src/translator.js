@@ -119,6 +119,10 @@ export function getPostContent(content) {
 		content = convertGutenbergImages(content, gutenbergReplacements);
 	}
 
+	if (shared.config.convertLocalLink) {
+		content = convertLocalLinks(content);
+	}
+
 	if (shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all') {
 		// writeImageFile() will save all content images to a relative /images
 		// folder so update references in post content to match
@@ -191,4 +195,48 @@ function escapeMarkdownUrl(value) {
 		}
 		return '\\' + character;
 	});
+}
+
+function convertLocalLinks(content) {
+	return content.replace(/<a\b([^>]*?)\bhref=(["'])(.*?)\2([^>]*)>/gi, (tag, beforeHref, quote, href, afterHref) => {
+		const relativeHref = getLocalRelativeHref(href, beforeHref + afterHref);
+		if (!relativeHref) {
+			return tag;
+		}
+
+		return `<a${beforeHref}href=${quote}${relativeHref}${quote}${afterHref}>`;
+	});
+}
+
+function getLocalRelativeHref(href, attributes) {
+	if (!/^https?:\/\//i.test(href) || !shared.config.baseBlogUrl) {
+		return undefined;
+	}
+
+	let baseUrl;
+	let linkUrl;
+	try {
+		baseUrl = new URL(shared.config.baseBlogUrl);
+		linkUrl = new URL(href);
+	} catch (ex) {
+		return undefined;
+	}
+
+	if (!['http:', 'https:'].includes(linkUrl.protocol) ||
+		linkUrl.hostname.toLowerCase() !== baseUrl.hostname.toLowerCase() ||
+		linkUrl.port !== baseUrl.port) {
+		return undefined;
+	}
+
+	const pathSegments = linkUrl.pathname.split('/').filter(Boolean);
+	const typeMatch = attributes.match(/\bdata-type=(["'])(post|page)\1/i);
+	const type = typeMatch?.[2].toLowerCase();
+	let pathname;
+	if (type && pathSegments.length > 0) {
+		pathname = `/${type}s/${pathSegments[pathSegments.length - 1]}`;
+	} else {
+		pathname = '/' + pathSegments.join('/');
+	}
+
+	return pathname + linkUrl.search + linkUrl.hash;
 }

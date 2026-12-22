@@ -292,6 +292,7 @@ strict-ssl: true
 image-getter: shell
 # Required only when image-getter is dir:
 # image-dir: /backups/mysite
+convert-local-link: false
 ```
 
 Omitted values use the normal option defaults, except that `wizard` defaults
@@ -308,6 +309,8 @@ The additional YAML keys are:
 - `image-getter`: `bat`, `shell`, or `dir`.
 - `image-dir`: a path to the parent directory containing `wp-content`; it is
   required when `image-getter: dir` and forbidden for the other getters.
+- `convert-local-link`: `true` converts links to the local blog into relative
+  post or page links; `false` preserves their canonical URLs.
 
 `--yaml` cannot be combined with any other runtime option. `--help` remains
 available. Unknown keys, duplicate keys, invalid types or values, malformed
@@ -354,6 +357,25 @@ overwritten. An explicitly supplied image getter cannot be used with
 `save-images=none`; an omitted getter with `save-images=none` remains valid.
 The output script is also rejected if a script with the same name already
 exists.
+
+### Convert local links
+
+Use `--convert-local-link=true` to convert full canonical URLs pointing to
+the same blog into relative Markdown links. The blog host is read from the
+WordPress export's `<wp:base_blog_url>` value:
+
+```xml
+<wp:base_blog_url>https://sukellus.ianleiman.com</wp:base_blog_url>
+```
+
+For example, a post link with `data-type="post"` becomes
+`[Post title](/posts/post-slug)`, and a page link with `data-type="page"`
+becomes `[Page title](/pages/page-slug)`. Links to other hosts and all links
+remain unchanged when the option is omitted. The YAML equivalent is:
+
+```yaml
+convert-local-link: true
+```
 
 ### Gutenberg image handling
 

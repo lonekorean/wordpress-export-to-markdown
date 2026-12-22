@@ -29,6 +29,7 @@ describe('YAML configuration', () => {
 			'output: output',
 			'save-images: all',
 			'image-getter: shell',
+			'convert-local-link: true',
 			'wizard: false',
 			'frontmatter-fields:',
 			'  - title',
@@ -45,6 +46,7 @@ describe('YAML configuration', () => {
 		const output = fs.readFileSync(path.join(workingDirectory, 'output', 'posts', 'hello-yaml', 'index.md'), 'utf8');
 		assert.match(output, /title: "Hello YAML"/);
 		assert.match(output, /created: 2020-01-01/);
+		assert.match(output, /\[Hello local\]\(\/posts\/local-post\)/);
 		assert.ok(fs.existsSync(path.join(workingDirectory, 'output', 'download-images.sh')));
 	});
 
@@ -64,4 +66,4 @@ describe('YAML configuration', () => {
 	});
 });
 
-const validXml = `<rss version="2.0"><channel><title>Test</title><item><title>Hello YAML</title><link>https://example.com/hello</link><pubDate>Wed, 01 Jan 2020 00:00:00 GMT</pubDate><content:encoded>Hello world.</content:encoded><wp:post_id>1</wp:post_id><wp:post_name>hello-yaml</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type></item></channel></rss>`;
+const validXml = `<rss version="2.0"><channel><title>Test</title><wp:base_blog_url>https://sukellus.ianleiman.com</wp:base_blog_url><item><title>Hello YAML</title><link>https://example.com/hello</link><pubDate>Wed, 01 Jan 2020 00:00:00 GMT</pubDate><content:encoded><![CDATA[<p><a href="https://sukellus.ianleiman.com/local-post/" data-type="post">Hello local</a></p>]]></content:encoded><wp:post_id>1</wp:post_id><wp:post_name>hello-yaml</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type></item></channel></rss>`;

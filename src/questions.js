@@ -192,6 +192,12 @@ export function load() {
 					value: 'source'
 				}
 			]
+		},
+		{
+			name: 'convert-local-link',
+			type: 'boolean',
+			description: 'Convert local links to relative links',
+			default: false
 		}
 	];
 }

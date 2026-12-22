@@ -10,6 +10,7 @@ export async function parseFilePromise() {
 	shared.logHeading('Parsing');
 	const content = await fs.promises.readFile(shared.config.input, 'utf8');
 	const rssData = await data.load(content);
+	shared.config.baseBlogUrl = rssData.child('channel').optionalChildValue('base_blog_url');
 	const allPostData = rssData.child('channel').children('item');
 
 	const postTypes = getPostTypes(allPostData);
