@@ -66,6 +66,13 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
   nonzero exit status.
 - Prints the effective validated configuration when validation succeeds.
 
+### Export logging
+
+- Added YAML `logfile: true` to generate a Markdown export report.
+- Added optional `logpath` for selecting the report directory.
+- Reports configuration, blog URL, parser summaries, exported destinations,
+  errors, and total execution time.
+
 ### Package management and documentation
 
 - Added `--version` and `-V` to display the version from `package.json`.

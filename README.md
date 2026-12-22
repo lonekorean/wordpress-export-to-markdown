@@ -402,6 +402,23 @@ The same setting can be placed in YAML as `gutenberg: clean` or
 `gutenberg: source`. If omitted, Gutenberg blocks retain the existing
 conversion behavior.
 
+## Export Log Files
+
+Set `logfile: true` in the YAML configuration to write a Markdown log for an
+export:
+
+```yaml
+logfile: true
+logpath: logs
+```
+
+The logfile is named `YYYYMMDD_hhmmss.md`. By default it is written to the
+current working directory; `logpath` can select another directory. The report
+contains the start time, effective configuration, blog host URL, parser
+summary, exported post/page/image destinations, errors, and total execution
+time. The log is finalized on both successful and failed exports. A configured
+`logpath` requires `logfile: true`.
+
 ## Validate YAML Configuration
 
 Use `--validate` together with `--yaml` to validate a configuration without

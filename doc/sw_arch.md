@@ -64,6 +64,7 @@ Important configuration groups are:
 - Alternative image acquisition: `imageGetter`, `imageDir`
 - Gutenberg image handling: `gutenberg`
 - Local link conversion: `convertLocalLink`, `baseBlogUrl`
+- Export logging: `logfile`, `logpath`
 - Frontmatter: `frontmatterFields`, `timezone`, `includeTime`, `dateFormat`, `quoteDate`
 - File-writing behavior: `writeDelay`
 - Interactive behavior: `wizard`
@@ -118,6 +119,13 @@ Main export:
 - `load()` - Returns question definitions with names, types, defaults, descriptions, choices, and optional Inquirer prompt functions.
 
 The file separates wizard questions (`prompt` is set) from advanced command-line-only options (`prompt` is omitted).
+
+### Export logging
+
+When `logfile` is enabled, `shared.startLogger()` creates a timestamped
+Markdown report and `shared.finishLogger()` finalizes it on both successful and
+failed runs. Parser, writer, and image-getter modules record summaries,
+exported post/page/image destinations, and errors through the shared logger.
 
 ### `src/normalizers.js`
 

@@ -2,6 +2,7 @@
 node_modules/
 output/
 tmp/
+yaml/
 
 #ignore specific filenames
 export.xml

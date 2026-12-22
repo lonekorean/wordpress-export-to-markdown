@@ -105,6 +105,37 @@ describe('YAML configuration', () => {
 		assert.notEqual(result.status, 0);
 		assert.match(result.stderr, /File not found/);
 	});
+
+	test('writes a Markdown export log to the configured path', () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wordpress-yaml-'));
+		temporaryDirectories.push(root);
+		fs.writeFileSync(path.join(root, 'export.xml'), validXml);
+		const configPath = path.join(root, 'config.yaml');
+		fs.writeFileSync(configPath, [
+			'input: export.xml',
+			'output: output',
+			'save-images: none',
+			'wizard: false',
+			'logfile: true',
+			'logpath: logs',
+			'frontmatter-fields: [title]',
+			''
+		].join('\n'));
+
+		const result = spawnSync(process.execPath, [appPath, '--yaml', configPath], {
+			cwd: root,
+			encoding: 'utf8'
+		});
+		const logFiles = fs.readdirSync(path.join(root, 'logs'));
+
+		assert.equal(result.status, 0);
+		assert.equal(logFiles.length, 1);
+		assert.match(logFiles[0], /^\d{8}_\d{6}\.md$/);
+		const log = fs.readFileSync(path.join(root, 'logs', logFiles[0]), 'utf8');
+		assert.match(log, /^# wordpress-export-to-markdown log/m);
+		assert.match(log, /^## Summary/m);
+		assert.match(log, /Total execution time:/);
+	});
 });
 
 const validXml = `<rss version="2.0"><channel><title>Test</title><wp:base_blog_url>https://sukellus.ianleiman.com</wp:base_blog_url><item><title>Hello YAML</title><link>https://example.com/hello</link><pubDate>Wed, 01 Jan 2020 00:00:00 GMT</pubDate><content:encoded><![CDATA[<p><a href="https://sukellus.ianleiman.com/local-post/" data-type="post">Hello local</a></p>]]></content:encoded><wp:post_id>1</wp:post_id><wp:post_name>hello-yaml</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type></item></channel></rss>`;

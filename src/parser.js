@@ -115,13 +115,15 @@ function collectPosts(allPostData, postTypes) {
 			.map((postData) => buildPost(postData));
 
 		if (postsForType.length > 0) {
+			let summary;
 			if (postType === 'post') {
-				console.log(`${postsForType.length} normal posts found.`);
+				summary = `${postsForType.length} normal posts found.`;
 			} else if (postType === 'page') {
-				console.log(`${postsForType.length} pages found.`);
+				summary = `${postsForType.length} pages found.`;
 			} else {
-				console.log(`${postsForType.length} custom "${postType}" posts found.`);
+				summary = `${postsForType.length} custom "${postType}" posts found.`;
 			}
+			shared.logSummary(summary);
 		}
 
 		allPosts.push(...postsForType);
@@ -176,7 +178,7 @@ function collectAttachedImages(allPostData) {
 			url: attachment.childValue('attachment_url')
 		}));
 
-	console.log(images.length + ' attached images found.');
+	shared.logSummary(images.length + ' attached images found.');
 	return images;
 }
 
@@ -210,7 +212,7 @@ function collectScrapedImages(allPostData, postTypes) {
 		});
 	});
 
-	console.log(images.length + ' images scraped from post body content.');
+	shared.logSummary(images.length + ' images scraped from post body content.');
 	return images;
 }
 

@@ -35,6 +35,7 @@ export async function getConfig() {
 	if (yamlFilename) {
 		const yamlAnswers = await getYamlAnswers(yamlFilename, commandLineQuestions, validate);
 		validateImageConfiguration(yamlAnswers, new Set(Object.keys(yamlAnswers).filter((key) => key === 'imageGetter' || key === 'imageDir')));
+		validateLogConfiguration(yamlAnswers);
 		Object.assign(shared.config, yamlAnswers);
 		if (validate) {
 			console.log('\nValidated configuration:');
@@ -63,6 +64,7 @@ export async function getConfig() {
 
 	const effectiveAnswers = { ...commandLineAnswers, ...wizardAnswers };
 	validateImageConfiguration(effectiveAnswers, explicitlySet);
+	validateLogConfiguration(effectiveAnswers);
 	Object.assign(shared.config, effectiveAnswers);
 }
 
@@ -330,6 +332,23 @@ function validateImageConfiguration(config, explicitlySet) {
 		config.imageDir = resolvedImageDir;
 	} else if (imageDir !== undefined) {
 		throw new YamlConfigError('image-dir can only be used with image-getter=dir.');
+	}
+}
+
+function validateLogConfiguration(config) {
+	if (config.logpath !== undefined && !config.logfile) {
+		throw new YamlConfigError('logpath can only be used when logfile is true.');
+	}
+	if (config.logfile && config.logpath !== undefined) {
+		const resolvedLogPath = path.resolve(config.logpath);
+		try {
+			if (fs.existsSync(resolvedLogPath) && !fs.statSync(resolvedLogPath).isDirectory()) {
+				throw new Error('not a directory');
+			}
+		} catch (ex) {
+			throw new YamlConfigError(`Log path is not a directory: ${resolvedLogPath}.`, ex);
+		}
+		config.logpath = resolvedLogPath;
 	}
 }
 

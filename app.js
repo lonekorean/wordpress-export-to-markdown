@@ -28,6 +28,7 @@ const packageJson = createRequire(import.meta.url)('./package.json');
 	if (validatedOnly) {
 		return;
 	}
+	shared.startLogger();
 
 	// parse data from XML and do Markdown translations
 	const posts = await parser.parseFilePromise()
@@ -38,10 +39,13 @@ const packageJson = createRequire(import.meta.url)('./package.json');
 	// happy goodbye
 	console.log('\nAll done!');
 	console.log('Look for your output files in: ' + path.resolve(shared.config.output));
+	shared.finishLogger();
 })().catch((ex) => {
 	// sad goodbye
 	console.log('\nSomething went wrong, execution halted early.');
 	console.error(ex);
+	shared.logError(ex);
+	shared.finishLogger();
 	if (ex?.exitCode) {
 		process.exitCode = ex.exitCode;
 	}

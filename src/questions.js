@@ -198,6 +198,17 @@ export function load() {
 			type: 'boolean',
 			description: 'Convert local links to relative links',
 			default: false
+		},
+		{
+			name: 'logfile',
+			type: 'boolean',
+			description: 'Write an export log file',
+			default: false
+		},
+		{
+			name: 'logpath',
+			type: 'folder-path',
+			description: 'Directory for the export log file'
 		}
 	];
 }

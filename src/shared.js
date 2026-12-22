@@ -1,10 +1,12 @@
 import chalk from 'chalk';
+import fs from 'fs';
 import path from 'path';
 
 // simple data store, populated via intake, used everywhere
 export const config = {};
 export const imageFilenames = new Map();
 export const imageSourceMarkers = new Map();
+let activeLogger;
 
 export function camelCase(str) {
 	return str.replace(/-(.)/g, (match) => match[1].toUpperCase());
@@ -16,6 +18,119 @@ export function getSlugWithFallback(post) {
 
 export function logHeading(text) {
 	console.log(`\n${chalk.cyan(text + '...')}`);
+}
+
+export function startLogger() {
+	if (!config.logfile) {
+		return;
+	}
+
+	const startTime = new Date();
+	const directory = path.resolve(config.logpath ?? '.');
+	fs.mkdirSync(directory, { recursive: true });
+	const filename = formatTimestamp(startTime) + '.md';
+	const logfile = path.join(directory, filename);
+	try {
+		fs.writeFileSync(logfile, '', { flag: 'wx' });
+	} catch (ex) {
+		ex.exitCode = 1;
+		throw ex;
+	}
+	activeLogger = {
+		startTime,
+		logfile,
+		summary: [],
+		posts: [],
+		pages: [],
+		images: [],
+		errors: []
+	};
+	config.logfilePath = logfile;
+}
+
+export function finishLogger() {
+	if (!activeLogger) {
+		return;
+	}
+
+	const elapsedMilliseconds = Date.now() - activeLogger.startTime.getTime();
+	const configuration = JSON.stringify(config, null, 2);
+	const lines = [
+		'# wordpress-export-to-markdown log',
+		`- Run: ${activeLogger.startTime.toISOString()}`,
+		'## Configuration',
+		'```json',
+		configuration,
+		'```',
+		'',
+		'## Blog host URL',
+		config.baseBlogUrl ?? '',
+		'',
+		'## Summary',
+		...activeLogger.summary,
+		'',
+		'## Post list',
+		...formatLogItems(activeLogger.posts),
+		'',
+		'## Pages list',
+		...formatLogItems(activeLogger.pages),
+		'',
+		'## Images list',
+		...formatLogItems(activeLogger.images),
+		'',
+		'## Errors',
+		...(activeLogger.errors.length > 0 ? activeLogger.errors.map((error) => `- ${error}`) : ['- None']),
+		'',
+		`Total execution time: ${elapsedMilliseconds} ms`,
+		''
+	];
+	fs.appendFileSync(activeLogger.logfile, lines.join('\n'));
+	activeLogger = undefined;
+}
+
+export function logSummary(message) {
+	console.log(message);
+	activeLogger?.summary.push(message);
+}
+
+export function logPost(post, destinationPath) {
+	if (!activeLogger) {
+		return;
+	}
+	const list = post.type === 'page' ? activeLogger.pages : activeLogger.posts;
+	list.push({
+		directory: path.dirname(destinationPath),
+		name: path.basename(destinationPath)
+	});
+}
+
+export function logImage(destinationPath) {
+	activeLogger?.images.push({
+		directory: path.dirname(destinationPath),
+		name: path.basename(destinationPath)
+	});
+}
+
+export function logError(error) {
+	activeLogger?.errors.push(error instanceof Error ? error.message : String(error));
+}
+
+function formatLogItems(items) {
+	return items.length > 0
+		? items.map((item) => `- \`${item.directory}\`: \`${item.name}\``)
+		: ['- None'];
+}
+
+function formatTimestamp(date) {
+	const parts = [
+		date.getFullYear(),
+		date.getMonth() + 1,
+		date.getDate(),
+		date.getHours(),
+		date.getMinutes(),
+		date.getSeconds()
+	].map((part) => String(part).padStart(2, '0'));
+	return `${parts[0]}${parts[1]}${parts[2]}_${parts[3]}${parts[4]}${parts[5]}`;
 }
 
 export function buildPostPath(post, overrideConfig) {

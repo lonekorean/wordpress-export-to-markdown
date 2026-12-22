@@ -20,6 +20,11 @@ async function processPayloadsPromise(payloads, loadFunc) {
 				const data = await loadFunc(payload.item);
 				await writeFile(payload.destinationPath, data);
 				logPayloadResult(payload);
+				if (payload.type !== 'image') {
+					shared.logPost(payload.item, payload.destinationPath);
+				} else {
+					shared.logImage(payload.destinationPath);
+				}
 				resolve();
 			} catch (ex) {
 				logPayloadResult(payload, ex.message);
@@ -242,4 +247,7 @@ function logPayloadResult(payload, errorMessage) {
 	}
 
 	console.log(messageBits.join(' '));
+	if (errorMessage) {
+		shared.logError(`${payload.type} ${payload.name}: ${errorMessage}`);
+	}
 }
