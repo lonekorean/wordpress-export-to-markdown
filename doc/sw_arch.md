@@ -6,7 +6,7 @@
 
 The application has a four-stage pipeline:
 
-1. Collect configuration from command-line options and/or an interactive wizard.
+1. Collect configuration from command-line options, YAML, and/or an interactive wizard.
 2. Parse the WordPress RSS/XML export and translate post HTML into Markdown.
 3. Collect frontmatter and attached or scraped images.
 4. Write Markdown and image files to the configured output directory.
@@ -33,7 +33,7 @@ app.js
   +--> writer.writeFilesPromise(posts)
          |
          +--> write Markdown files
-         +--> download image files with Axios
+         +--> download/copy images or generate image download scripts
 ```
 
 ## Entry Point
@@ -46,11 +46,14 @@ Its main flow is:
 
 1. Configure a Commander program and application help.
 2. Call `intake.getConfig()` to populate `shared.config`.
-3. Call `parser.parseFilePromise()` to read and transform the export.
-4. Call `writer.writeFilesPromise(posts)` to persist posts and images.
-5. Print a success message and resolved output path.
+3. Start the optional export logger.
+4. Call `parser.parseFilePromise()` to read and transform the export.
+5. Call `writer.writeFilesPromise(posts)` to persist posts and images.
+6. Finalize the optional logger and print the success message and output path.
 
 Any unhandled exception is caught at the top level. The application then prints a generic halt message and the original error.
+When logging is enabled, the error is also recorded and the log is finalized
+before the process exits.
 
 ## Runtime Configuration
 
@@ -81,6 +84,13 @@ The `--validate` intake control requires `--yaml`, performs the same YAML and
 cross-option validation without starting the wizard or conversion, prints the
 effective configuration, and exits before XML parsing and writing.
 
+The `--version`/`-V` option reads the version from `package.json`. 
+
+YAML
+configuration is also used to select the image getter, Gutenberg conversion,
+local-link conversion, and export logfile behavior. The YAML source is
+exclusive with other runtime configuration options.
+
 ## Source Modules
 
 ### `src/intake.js`
@@ -104,9 +114,10 @@ It uses:
 - Chalk for terminal formatting.
 - YAML for safe configuration parsing.
 
-Intake validates the relationship between `image-getter`, `image-dir`, and
-`save-images` before XML parsing. The default Axios getter is represented by an
-omitted `imageGetter`; `bat`, `shell`, and `dir` are advanced alternatives.
+Intake validates the relationship between `image-getter`, `image-dir`,
+`logfile`, `logpath`, and `save-images` before XML parsing. The default Axios
+getter is represented by an omitted `imageGetter`; `bat`, `shell`, and `dir`
+are advanced alternatives.
 - Luxon for date-based sample paths.
 - Shared normalizers for option values.
 
@@ -126,6 +137,9 @@ When `logfile` is enabled, `shared.startLogger()` creates a timestamped
 Markdown report and `shared.finishLogger()` finalizes it on both successful and
 failed runs. Parser, writer, and image-getter modules record summaries,
 exported post/page/image destinations, and errors through the shared logger.
+The report is written as `<logpath or current directory>/YYYYMMDD_hhmmss.md`
+and contains Configuration, Blog host URL, Summary, Post list, Pages list,
+Images list, Errors, and Total execution time sections.
 
 ### `src/normalizers.js`
 
@@ -209,7 +223,11 @@ A reusable Turndown service is initialized once. Its rules:
 - Preserve WordPress "more" separators.
 - Normalize line breaks and list-item whitespace.
 
-If image saving is enabled, scraped image source paths are rewritten to `images/<filename>` in the Markdown content.
+If image saving is enabled, scraped image source paths are rewritten to
+`images/<filename>` in the Markdown content. Alternative image getters use
+temporary source markers during translation. Parser replacement processes
+longer markers before shorter numeric prefixes so markers such as
+`WETMImageSource1` cannot corrupt `WETMImageSource10`.
 
 ### `src/frontmatter.js`
 
@@ -244,6 +262,8 @@ Writing is performed through delayed batched payloads:
 - Markdown payloads render frontmatter and content.
 - Image payloads request URLs and write returned binary data.
 - Existing destination files are skipped, allowing a restart to resume work.
+  When an alternative image getter is active, an existing Markdown file is
+  regenerated if its image references do not match the current filename map.
 - Writes/downloads run concurrently within each batch, staggered by configurable delays.
 - `Promise.allSettled()` reports successes and failures without aborting the remaining batch.
 
@@ -255,7 +275,7 @@ Markdown rendering supports:
 - Strings escaped for YAML double quotes.
 - Optional omission of missing frontmatter values.
 
-Images use Axios with:
+Default images use Axios with:
 
 - A custom `User-Agent`.
 - `arraybuffer` response data.
@@ -267,7 +287,10 @@ layout. The default path dispatches to Axios as before. `dir` dispatches to
 the local source mapper and copier, while `bat` and `shell` generate
 platform-specific download scripts after Markdown files are written. Script
 payloads use output-root-relative destinations and are never executed by the
-application.
+application. Image URLs with the same host/path, including HTTP versus HTTPS
+variants, share an identity. Distinct URLs with the same basename receive
+deterministic `-1`, `-2`, and subsequent suffixes before Markdown and script
+destinations are written.
 
 ### `src/image-getters.js`
 
@@ -275,9 +298,13 @@ Implements the alternative image acquisition modes:
 
 - Validates `/wp-content/` URL mapping and copies regular files from a local
   WordPress content tree with symlink/junction containment checks.
-- Generates Windows batch files backed by encoded Windows PowerShell and
-  POSIX shell scripts with target-specific quoting, curl options, delays,
+- Falls back to Axios for valid HTTP(S) image URLs outside `/wp-content/` in
+  `dir` mode.
+- Generates readable Windows batch files with explicit `curl.exe` commands
+  and POSIX shell scripts with target-specific quoting, curl options, delays,
   temporary files, and failure aggregation.
+- Writes `failed_fetches.bat` or `failed_fetches.sh` for failed external
+  fallback downloads and refuses to overwrite an existing retry script.
 - Reports per-image failures while continuing other work and refuses to
   overwrite an existing generated script.
 
@@ -293,6 +320,10 @@ Main exports:
 - `logHeading(text)` - Prints a cyan section heading.
 - `buildPostPath(post, overrideConfig)` - Calculates the destination Markdown path.
 - `getFilenameFromUrl(url)` - Derives a safe filename from an image URL.
+- `getImageIdentity(url)` / `getImageFilename(url)` - Resolve collision-safe
+  image identities and assigned filenames.
+- `startLogger()` / `finishLogger()` - Create and finalize the optional
+  timestamped Markdown export report.
 
 `buildPostPath()` follows this layout:
 
@@ -310,6 +341,8 @@ With `postFolders=false`, the post is written directly as `<slug>.md` instead of
 - `isDraft=true`
 
 Images are placed in an `images` directory next to the post's Markdown file.
+Image destination collisions are resolved centrally so copied/downloaded
+files and Markdown references use the same assigned filename.
 
 ## Data Model
 
@@ -341,7 +374,11 @@ The `data` field is retained so frontmatter getters can access raw WordPress val
 - Optional post metadata is tolerated through optional data accessors.
 - Invalid image URLs, destination writes, and HTTP failures are logged per payload.
 - A failed image or post does not prevent all other payloads from being attempted.
-- Existing Markdown and image files are not overwritten or downloaded again.
+- Existing image files are not overwritten or downloaded again.
+- Existing Markdown files are regenerated only when an alternative image getter
+  detects stale image references.
+- Failed external image fallbacks produce a retry script with a nonzero failure
+  status rather than silently succeeding.
 - User cancellation in the wizard is handled as a clean process exit.
 - Top-level exceptions stop execution after printing a halt message.
 
