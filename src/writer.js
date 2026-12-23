@@ -20,14 +20,9 @@ async function processPayloadsPromise(payloads, loadFunc) {
 				const data = await loadFunc(payload.item);
 				await writeFile(payload.destinationPath, data);
 				logPayloadResult(payload);
-				if (payload.type !== 'image') {
-					shared.logPost(payload.item, payload.destinationPath);
-				} else {
-					shared.logImage(payload.destinationPath);
-				}
 				resolve();
 			} catch (ex) {
-				logPayloadResult(payload, ex.message);
+				logPayloadResult(payload, ex);
 				reject();
 			}
 		}, payload.delay);
@@ -53,6 +48,7 @@ async function writeMarkdownFilesPromise(posts) {
 	let delay = 0;
 	const payloads = posts.flatMap((post) => {
 		const destinationPath = shared.buildPostPath(post);
+		shared.logPost(post, destinationPath);
 		if (checkMarkdownFile(destinationPath, post)) {
 			// already exists, don't need to save again
 			existingCount++;
@@ -129,6 +125,7 @@ async function writeImageFilesPromise(posts) {
 		return post.imageUrls.flatMap((imageUrl) => {
 			const filename = shared.getImageFilename(imageUrl);
 			const destinationPath = path.join(imagesDir, filename);
+			shared.logImage(destinationPath, postPath);
 			if (checkFile(destinationPath)) {
 				// already exists, don't need to save again
 				existingCount++;
@@ -137,6 +134,7 @@ async function writeImageFilesPromise(posts) {
 					type: 'image',
 					name: filename,
 					destinationPath,
+					postPath,
 					existing: true
 				}];
 			} else {
@@ -145,6 +143,7 @@ async function writeImageFilesPromise(posts) {
 					type: 'image',
 					name: filename,
 					destinationPath,
+					postPath,
 					delay
 				};
 				if (!shared.config.imageGetter) {
@@ -260,6 +259,11 @@ function logPayloadResult(payload, errorMessage) {
 
 	console.log(messageBits.join(' '));
 	if (errorMessage) {
-		shared.logError(`${payload.type} ${payload.name}: ${errorMessage}`);
+		shared.logError(errorMessage, {
+			type: payload.type,
+			name: payload.name,
+			url: payload.type === 'image' ? payload.item : undefined,
+			postPath: payload.postPath
+		});
 	}
 }

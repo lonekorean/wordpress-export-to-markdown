@@ -43,7 +43,10 @@ export function startLogger() {
 		posts: [],
 		pages: [],
 		images: [],
-		errors: []
+		errors: [],
+		categories: new Map(),
+		tags: new Map(),
+		externalUrls: new Map()
 	};
 	config.logfilePath = logfile;
 }
@@ -78,10 +81,20 @@ export function finishLogger() {
 		'## Images list',
 		...formatLogItems(activeLogger.images),
 		'',
+		'## Categories list',
+		...formatCounts(activeLogger.categories),
+		'',
+		'## Tags list',
+		...formatCounts(activeLogger.tags),
+		'',
+		'## External URLs list',
+		...formatCounts(activeLogger.externalUrls),
+		'',
 		'## Errors',
 		...(activeLogger.errors.length > 0 ? activeLogger.errors.map((error) => `- ${error}`) : ['- None']),
 		'',
-		`Total execution time: ${elapsedMilliseconds} ms`,
+		'## Total execution time',
+		formatExecutionTime(elapsedMilliseconds),
 		''
 	];
 	fs.appendFileSync(activeLogger.logfile, lines.join('\n'));
@@ -102,23 +115,106 @@ export function logPost(post, destinationPath) {
 		directory: path.dirname(destinationPath),
 		name: path.basename(destinationPath)
 	});
+	collectCounts(activeLogger.categories, post.categories ?? post.frontmatter?.categories);
+	collectCounts(activeLogger.tags, post.tags ?? post.frontmatter?.tags);
+	collectExternalUrls(activeLogger.externalUrls, post.data?.childValue('encoded'));
 }
 
-export function logImage(destinationPath) {
-	activeLogger?.images.push({
-		directory: path.dirname(destinationPath),
-		name: path.basename(destinationPath)
-	});
+export function logImage(destinationPath, postPath) {
+	if (!activeLogger) {
+		return;
+	}
+	const directory = path.dirname(destinationPath);
+	const name = path.basename(destinationPath);
+	let item = activeLogger.images.find((image) => image.directory === directory && image.name === name);
+	if (!item) {
+		item = { directory, name, references: [] };
+		activeLogger.images.push(item);
+	}
+	if (postPath) {
+		const postName = path.basename(postPath);
+		if (!item.references.includes(postName)) {
+			item.references.push(postName);
+		}
+	}
 }
 
-export function logError(error) {
-	activeLogger?.errors.push(error instanceof Error ? error.message : String(error));
+export function logError(error, context = {}) {
+	if (!activeLogger) {
+		return;
+	}
+	const message = error instanceof Error ? error.message : String(error);
+	if (context.type === 'image' && context.url) {
+		const status = error?.response?.status ?? error?.status;
+		const shortMessage = status === 404 ? 'fail-404' : message;
+		activeLogger.errors.push(`image ${context.name ?? getFilenameFromUrl(context.url)} at ${context.postPath ?? 'unknown'}, ${shortMessage} from "${context.url}"`);
+	} else {
+		activeLogger.errors.push(message);
+	}
 }
 
 function formatLogItems(items) {
-	return items.length > 0
-		? items.map((item) => `- \`${item.directory}\`: \`${item.name}\``)
+	if (items.length === 0) {
+		return ['- None'];
+	}
+	const grouped = new Map();
+	items.forEach((item) => {
+		if (!grouped.has(item.directory)) {
+			grouped.set(item.directory, []);
+		}
+		grouped.get(item.directory).push(item);
+	});
+	const lines = [];
+	grouped.forEach((directoryItems, directory) => {
+		lines.push(directory);
+		directoryItems.forEach((item, index) => {
+			let line = `- (${index + 1}) ${item.name}`;
+			if (item.references?.length > 0) {
+				line = `- (${index + 1}) \`${item.name}\``;
+				const first = item.references[0];
+				const others = item.references.length - 1;
+				line += ` at "${first}"${others > 0 ? ` and ${others} others` : ''}`;
+			}
+			lines.push(line);
+		});
+	});
+	return lines;
+}
+
+function formatCounts(counts) {
+	return counts.size > 0
+		? [...counts.entries()].sort(([first], [second]) => first.localeCompare(second)).map(([value, count]) => `- ${value}, uses: ${count}`)
 		: ['- None'];
+}
+
+function collectCounts(counts, values) {
+	if (!Array.isArray(values)) {
+		return;
+	}
+	values.forEach((value) => counts.set(value, (counts.get(value) ?? 0) + 1));
+}
+
+function collectExternalUrls(counts, content = '') {
+	const baseHost = config.baseBlogUrl ? new URL(config.baseBlogUrl).hostname : undefined;
+	const urls = content.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/gi);
+	for (const match of urls) {
+		try {
+			const url = new URL(match[1]);
+			if (url.protocol.startsWith('http') && url.hostname !== baseHost) {
+				counts.set(url.href, (counts.get(url.href) ?? 0) + 1);
+			}
+		} catch {
+			// Ignore relative and malformed links in the source export.
+		}
+	}
+}
+
+function formatExecutionTime(milliseconds) {
+	const seconds = Math.floor(milliseconds / 1000);
+	if (seconds < 60) {
+		return `Total execution time: ${milliseconds / 1000} seconds`;
+	}
+	return `Total execution time: ${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds`;
 }
 
 function formatTimestamp(date) {

@@ -149,11 +149,19 @@ function buildPost(data) {
 		slug: decodeURIComponent(data.childValue('post_name')),
 		date: getPostDate(data),
 		coverImageId: getPostMetaValue(data, '_thumbnail_id'),
+		categories: getTaxonomyValues(data, 'category'),
+		tags: getTaxonomyValues(data, 'post_tag'),
 
 		// these are possibly set later in mergeImagesIntoPosts()
 		coverImage: undefined,
 		imageUrls: []
 	};
+}
+
+function getTaxonomyValues(data, domain) {
+	return data.children('category')
+		.filter((category) => category.attribute('domain') === domain)
+		.map((category) => category.value());
 }
 
 function getPostDate(data) {

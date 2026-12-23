@@ -139,7 +139,12 @@ failed runs. Parser, writer, and image-getter modules record summaries,
 exported post/page/image destinations, and errors through the shared logger.
 The report is written as `<logpath or current directory>/YYYYMMDD_hhmmss.md`
 and contains Configuration, Blog host URL, Summary, Post list, Pages list,
-Images list, Errors, and Total execution time sections.
+Images list, Categories list, Tags list, External URLs list, Errors, and
+Total execution time sections. Post and page entries are grouped by parent
+directory. Image entries include the first linking Markdown document and the
+number of additional references. Image errors include the linking document,
+source URL, and a short `fail-404` marker for HTTP 404 responses. Execution
+time is formatted in seconds below one minute and minutes/seconds otherwise.
 
 ### `src/normalizers.js`
 

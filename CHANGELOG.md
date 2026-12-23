@@ -72,6 +72,8 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
 - Added optional `logpath` for selecting the report directory.
 - Reports configuration, blog URL, parser summaries, exported destinations,
   errors, and total execution time.
+- Reports grouped post/page and image lists, image references, category and tag
+  usage counts, external URL usage counts, and document-specific image errors.
 
 ### Failed image retry scripts
 

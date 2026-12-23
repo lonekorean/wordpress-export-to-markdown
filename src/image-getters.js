@@ -18,7 +18,6 @@ export async function copyImages(payloads) {
 			await fs.promises.mkdir(path.dirname(payload.destinationPath), { recursive: true });
 			await fs.promises.copyFile(sourcePath, payload.destinationPath, fs.constants.COPYFILE_EXCL);
 			logPayloadResult(payload);
-			shared.logImage(payload.destinationPath);
 		} catch (ex) {
 			if (ex instanceof ImageOutsideWpContentError) {
 				try {
@@ -26,7 +25,6 @@ export async function copyImages(payloads) {
 					await fs.promises.mkdir(path.dirname(payload.destinationPath), { recursive: true });
 					await fs.promises.writeFile(payload.destinationPath, data, { flag: 'wx' });
 					logPayloadResult(payload);
-					shared.logImage(payload.destinationPath);
 				} catch (fetchError) {
 					failedCount++;
 					failedFetches.push(payload);
@@ -268,6 +266,11 @@ function logPayloadResult(payload, errorMessage) {
 	const message = errorMessage ? `✗ [image] ${payload.name} (${errorMessage})` : `✓ [image] ${payload.name}`;
 	console.log(message);
 	if (errorMessage) {
-		shared.logError(`image ${payload.name}: ${errorMessage}`);
+		shared.logError(errorMessage, {
+			type: 'image',
+			name: payload.name,
+			url: payload.item,
+			postPath: payload.postPath
+		});
 	}
 }
