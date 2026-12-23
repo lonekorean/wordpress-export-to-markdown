@@ -73,6 +73,19 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
 - Reports configuration, blog URL, parser summaries, exported destinations,
   errors, and total execution time.
 
+### Failed image retry scripts
+
+- Windows `failed_fetches.bat` files now contain readable `curl.exe`
+  commands instead of hiding the commands in an encoded PowerShell payload.
+
+### Image link regeneration
+
+- Existing Markdown files are regenerated when an alternative image getter is
+  configured and their image references no longer match the current
+  collision-safe filenames. This repairs links produced by older runs.
+- Fixed image source marker replacement for exports with more than ten images;
+  numeric marker prefixes no longer corrupt later Markdown image filenames.
+
 ### Package management and documentation
 
 - Added `--version` and `-V` to display the version from `package.json`.

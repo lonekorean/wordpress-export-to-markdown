@@ -364,8 +364,9 @@ With `--image-getter=dir`, valid image URLs outside `/wp-content/` fall back
 to Axios downloading. If one of those fallback downloads fails, the failed
 request is recorded in `failed_fetches.bat` on Windows or
 `failed_fetches.sh` on other platforms. The generated file contains curl
-commands for retrying the failed images later. Successful fallback downloads
-are saved directly and are not included in the retry file.
+commands for retrying the failed images later and can be inspected or edited
+as a normal Windows batch file. Successful fallback downloads are saved
+directly and are not included in the retry file.
 
 ### Convert local links
 

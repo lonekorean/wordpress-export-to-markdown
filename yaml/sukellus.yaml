@@ -26,3 +26,5 @@ image-getter: dir
 image-dir: Y:\www\ianleiman
 convert-local-link: true
 gutenberg: clean
+logfile: true
+logpath: D:\OneDrive\Documents\0DOC\Webbipalvelin\2026\

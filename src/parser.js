@@ -63,9 +63,11 @@ function assignImageFilenames(posts) {
 	});
 
 	posts.forEach((post) => {
-		shared.imageSourceMarkers.forEach((imageUrl, marker) => {
+		[...shared.imageSourceMarkers.entries()]
+			.sort(([firstMarker], [secondMarker]) => secondMarker.length - firstMarker.length)
+			.forEach(([marker, imageUrl]) => {
 			post.content = post.content.replaceAll(marker, `images/${shared.getImageFilename(imageUrl)}`);
-		});
+			});
 	});
 }
 

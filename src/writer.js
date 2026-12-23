@@ -53,7 +53,7 @@ async function writeMarkdownFilesPromise(posts) {
 	let delay = 0;
 	const payloads = posts.flatMap((post) => {
 		const destinationPath = shared.buildPostPath(post);
-		if (checkFile(destinationPath)) {
+		if (checkMarkdownFile(destinationPath, post)) {
 			// already exists, don't need to save again
 			existingCount++;
 			return [];
@@ -221,6 +221,18 @@ async function loadImageFilePromise(imageUrl) {
 
 function checkFile(path) {
 	return fs.existsSync(path);
+}
+
+function checkMarkdownFile(destinationPath, post) {
+	if (!checkFile(destinationPath) || !shared.config.imageGetter) {
+		return checkFile(destinationPath);
+	}
+
+	const existingContent = fs.readFileSync(destinationPath, 'utf8');
+	return post.imageUrls.every((imageUrl) => {
+		const expectedReference = `images/${shared.getImageFilename(imageUrl)}`;
+		return existingContent.includes(expectedReference);
+	});
 }
 
 function logSavingMessage(things, existingCount, remainingCount) {

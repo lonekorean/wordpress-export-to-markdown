@@ -200,49 +200,43 @@ function buildShellScript(payloads, outputRoot) {
 }
 
 function buildBatchScript(payloads, outputRoot) {
-	const powershell = [
-		'$ErrorActionPreference = "Stop"',
-		'$root = Split-Path -Parent $env:IMAGE_SCRIPT_PATH',
-		'if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { Write-Error "curl.exe is required to download images."; exit 1 }',
-		'$failed = 0'
-	];
-
-	payloads.forEach((payload) => {
-		const destination = toScriptRelativePath(payload.destinationPath, outputRoot).replace(/\//g, '\\');
-		powershell.push(`$url = ${powerShellQuote(getCurlUrl(payload.item))}`);
-		powershell.push(`$relativeDestination = ${powerShellQuote(destination)}`);
-		powershell.push('$target = [IO.Path]::Combine($root, $relativeDestination)');
-		powershell.push('$temporary = "$target.part.$PID"');
-		powershell.push('try {');
-		powershell.push('  $directory = Split-Path -Parent $target');
-		powershell.push('  New-Item -ItemType Directory -Force -Path $directory | Out-Null');
-		powershell.push('  if (Test-Path -LiteralPath $target) { Write-Output "Skipping existing image: $target" } else {');
-		powershell.push('    Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue');
-		powershell.push(`    & curl.exe --fail --location --silent --show-error --user-agent ${powerShellQuote(userAgent)} ${shared.config.strictSsl ? '' : '--insecure '}--output $temporary $url`);
-		powershell.push('    if ($LASTEXITCODE -ne 0) { throw "curl exited with code $LASTEXITCODE" }');
-		powershell.push('    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $temporary -Force; Write-Output "Skipping existing image: $target" } else { Move-Item -LiteralPath $temporary -Destination $target; Write-Output "Downloaded: $target" }');
-		powershell.push('  }');
-		powershell.push('} catch {');
-		powershell.push('  Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue');
-		powershell.push('  Write-Error $_');
-		powershell.push('  $failed = 1');
-		powershell.push('}');
-		if (payload !== payloads[payloads.length - 1] && shared.config.requestDelay > 0) {
-			powershell.push(`Start-Sleep -Milliseconds ${shared.config.requestDelay}`);
-		}
-	});
-	powershell.push('exit $failed');
-
-	const encoded = Buffer.from(powershell.join('\r\n'), 'utf16le').toString('base64');
-	return [
+	const lines = [
 		'@echo off',
 		'setlocal DisableDelayedExpansion',
 		'where curl.exe >nul 2>nul || (echo curl.exe is required to download images. 1>&2 & exit /b 1)',
-		`set "IMAGE_SCRIPT_PATH=%~f0"`,
-		`powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encoded}`,
-		'exit /b %ERRORLEVEL%',
+		'set "failed=0"',
 		''
-	].join('\r\n');
+	];
+
+	payloads.forEach((payload, index) => {
+		const destination = toScriptRelativePath(payload.destinationPath, outputRoot).replace(/\//g, '\\');
+		const target = `%~dp0${batchEscape(destination)}`;
+		const temporary = `${target}.part`;
+		const url = batchEscape(getCurlUrl(payload.item));
+		const directory = target.slice(0, target.lastIndexOf('\\'));
+
+		lines.push(`if not exist "${directory}" mkdir "${directory}"`);
+		lines.push(`if exist "${target}" (`);
+		lines.push(`  echo Skipping existing image: ${target}`);
+		lines.push(') else (');
+		lines.push(`  curl.exe --fail --location --silent --show-error --user-agent "${batchEscape(userAgent)}" ${shared.config.strictSsl ? '' : '--insecure '}--output "${temporary}" "${url}"`);
+		lines.push('  if errorlevel 1 (');
+		lines.push(`    del /q "${temporary}" >nul 2>nul`);
+		lines.push(`    echo Failed to download: ${url} 1>&2`);
+		lines.push('    set "failed=1"');
+		lines.push('  ) else (');
+		lines.push(`    move /y "${temporary}" "${target}" >nul`);
+		lines.push(`    echo Downloaded: ${target}`);
+		lines.push('  )');
+		lines.push(')');
+		if (index < payloads.length - 1 && shared.config.requestDelay > 0) {
+			lines.push(`powershell.exe -NoProfile -Command "Start-Sleep -Milliseconds ${Number(shared.config.requestDelay)}"`);
+		}
+		lines.push('');
+	});
+
+	lines.push('exit /b %failed%', '');
+	return lines.join('\r\n');
 }
 
 function toScriptRelativePath(destinationPath, outputRoot) {
@@ -257,8 +251,9 @@ function shellQuote(value) {
 	return `'${value.replace(/'/g, `'\"'\"'`)}'`;
 }
 
-function powerShellQuote(value) {
-	return `'${value.replace(/'/g, "''")}'`;
+function batchEscape(value) {
+	// Percent signs are expanded by cmd.exe even inside quoted arguments.
+	return value.replace(/%/g, '%%');
 }
 
 function logImageCompletion(failedCount) {
