@@ -10,6 +10,8 @@ export async function parseFilePromise() {
 	shared.logHeading('Parsing');
 	const content = await fs.promises.readFile(shared.config.input, 'utf8');
 	const rssData = await data.load(content);
+	shared.config.baseBlogUrl = rssData.child('channel').optionalChildValue('base_blog_url');
+	shared.imageSourceMarkers.clear();
 	const allPostData = rssData.child('channel').children('item');
 
 	const postTypes = getPostTypes(allPostData);
@@ -24,9 +26,63 @@ export async function parseFilePromise() {
 	}
 
 	mergeImagesIntoPosts(images, posts);
+	assignImageFilenames(posts);
 	populateFrontmatter(posts);
 
 	return posts;
+}
+
+function assignImageFilenames(posts) {
+	shared.imageFilenames.clear();
+	if (!shared.config.imageGetter) {
+		return;
+	}
+
+	const filenames = new Map();
+	posts.forEach((post) => {
+		post.imageUrls.forEach((imageUrl) => {
+			const identity = shared.getImageIdentity(imageUrl);
+			const filename = shared.getFilenameFromUrl(imageUrl);
+			if (!filenames.has(filename)) {
+				filenames.set(filename, new Map());
+			}
+			const identities = filenames.get(filename);
+			if (!identities.has(identity)) {
+				identities.set(identity, imageUrl);
+			}
+		});
+	});
+
+	const reservedFilenames = new Set(filenames.keys());
+	const assignedFilenames = new Set();
+	filenames.forEach((identities, filename) => {
+		let suffix = 0;
+		identities.forEach((imageUrl, identity) => {
+			let assignedFilename = filename;
+			do {
+				if (suffix > 0) {
+					assignedFilename = addFilenameSuffix(filename, suffix);
+				}
+				suffix++;
+			} while (assignedFilenames.has(assignedFilename) || (assignedFilename !== filename && reservedFilenames.has(assignedFilename)));
+			shared.imageFilenames.set(identity, assignedFilename);
+			assignedFilenames.add(assignedFilename);
+		});
+	});
+
+	posts.forEach((post) => {
+		[...shared.imageSourceMarkers.entries()]
+			.sort(([firstMarker], [secondMarker]) => secondMarker.length - firstMarker.length)
+			.forEach(([marker, imageUrl]) => {
+			post.content = post.content.replaceAll(marker, `images/${shared.getImageFilename(imageUrl)}`);
+			});
+	});
+}
+
+function addFilenameSuffix(filename, suffix) {
+	const extension = filename.includes('.') ? filename.slice(filename.lastIndexOf('.')) : '';
+	const basename = extension ? filename.slice(0, -extension.length) : filename;
+	return `${basename}-${suffix}${extension}`;
 }
 
 function getPostTypes(allPostData) {
@@ -69,13 +125,15 @@ function collectPosts(allPostData, postTypes) {
 			.map((postData) => buildPost(postData));
 
 		if (postsForType.length > 0) {
+			let summary;
 			if (postType === 'post') {
-				console.log(`${postsForType.length} normal posts found.`);
+				summary = `${postsForType.length} normal posts found.`;
 			} else if (postType === 'page') {
-				console.log(`${postsForType.length} pages found.`);
+				summary = `${postsForType.length} pages found.`;
 			} else {
-				console.log(`${postsForType.length} custom "${postType}" posts found.`);
+				summary = `${postsForType.length} custom "${postType}" posts found.`;
 			}
+			shared.logSummary(summary);
 		}
 
 		allPosts.push(...postsForType);
@@ -99,11 +157,19 @@ function buildPost(data) {
 		slug: decodeURIComponent(data.childValue('post_name')),
 		date: getPostDate(data),
 		coverImageId: getPostMetaValue(data, '_thumbnail_id'),
+		categories: getTaxonomyValues(data, 'category'),
+		tags: getTaxonomyValues(data, 'post_tag'),
 
 		// these are possibly set later in mergeImagesIntoPosts()
 		coverImage: undefined,
 		imageUrls: []
 	};
+}
+
+function getTaxonomyValues(data, domain) {
+	return data.children('category')
+		.filter((category) => category.attribute('domain') === domain)
+		.map((category) => category.value());
 }
 
 function getPostDate(data) {
@@ -130,7 +196,7 @@ function collectAttachedImages(allPostData) {
 			url: attachment.childValue('attachment_url')
 		}));
 
-	console.log(images.length + ' attached images found.');
+	shared.logSummary(images.length + ' attached images found.');
 	return images;
 }
 
@@ -164,7 +230,7 @@ function collectScrapedImages(allPostData, postTypes) {
 		});
 	});
 
-	console.log(images.length + ' images scraped from post body content.');
+	shared.logSummary(images.length + ' images scraped from post body content.');
 	return images;
 }
 

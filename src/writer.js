@@ -5,6 +5,7 @@ import http from 'http';
 import https from 'https';
 import * as luxon from 'luxon';
 import path from 'path';
+import * as imageGetters from './image-getters.js';
 import * as shared from './shared.js';
 
 export async function writeFilesPromise(posts) {
@@ -21,7 +22,7 @@ async function processPayloadsPromise(payloads, loadFunc) {
 				logPayloadResult(payload);
 				resolve();
 			} catch (ex) {
-				logPayloadResult(payload, ex.message);
+				logPayloadResult(payload, ex);
 				reject();
 			}
 		}, payload.delay);
@@ -47,7 +48,8 @@ async function writeMarkdownFilesPromise(posts) {
 	let delay = 0;
 	const payloads = posts.flatMap((post) => {
 		const destinationPath = shared.buildPostPath(post);
-		if (checkFile(destinationPath)) {
+		shared.logPost(post, destinationPath);
+		if (checkMarkdownFile(destinationPath, post)) {
 			// already exists, don't need to save again
 			existingCount++;
 			return [];
@@ -117,32 +119,76 @@ async function writeImageFilesPromise(posts) {
 	// collect image data from all posts into a single flattened array of payloads
 	let existingCount = 0;
 	let delay = 0;
-	const payloads = posts.flatMap((post) => {
+	const candidates = posts.flatMap((post) => {
 		const postPath = shared.buildPostPath(post);
 		const imagesDir = path.join(path.dirname(postPath), 'images');
 		return post.imageUrls.flatMap((imageUrl) => {
-			const filename = shared.getFilenameFromUrl(imageUrl);
+			const filename = shared.getImageFilename(imageUrl);
 			const destinationPath = path.join(imagesDir, filename);
+			shared.logImage(destinationPath, postPath);
 			if (checkFile(destinationPath)) {
 				// already exists, don't need to save again
 				existingCount++;
-				return [];
+				return [{
+					item: imageUrl,
+					type: 'image',
+					name: filename,
+					destinationPath,
+					postPath,
+					existing: true
+				}];
 			} else {
 				const payload = {
 					item: imageUrl,
 					type: 'image',
 					name: filename,
 					destinationPath,
+					postPath,
 					delay
 				};
-				delay += shared.config.requestDelay;
+				if (!shared.config.imageGetter) {
+					delay += shared.config.requestDelay;
+				}
 				return [payload];
 			}
 		});
 	});
 
+	let payloads = candidates.filter((payload) => !payload.existing);
+	if (shared.config.imageGetter) {
+		const seenDestinations = new Map();
+		candidates.forEach((payload) => {
+			const key = path.resolve(payload.destinationPath);
+			const imageIdentity = shared.getImageIdentity(payload.item);
+			const previous = seenDestinations.get(key);
+			if (!previous) {
+				seenDestinations.set(key, {
+					url: payload.item,
+					identity: imageIdentity
+				});
+				return;
+			}
+			if (previous.identity !== imageIdentity) {
+				throw new Error(`Image destination collision at ${payload.destinationPath} for URLs "${previous.url}" and "${payload.item}".`);
+			}
+		});
+		const seenPayloads = new Set();
+		payloads = payloads.filter((payload) => {
+			const key = path.resolve(payload.destinationPath) + '\0' + shared.getImageIdentity(payload.item);
+			if (seenPayloads.has(key)) {
+				return false;
+			}
+			seenPayloads.add(key);
+			return true;
+		});
+	}
+
 	logSavingMessage('images', existingCount, payloads.length);
-	if (payloads.length > 0) {
+	if (shared.config.imageGetter === 'dir') {
+		await imageGetters.copyImages(payloads);
+	} else if (shared.config.imageGetter === 'bat' || shared.config.imageGetter === 'shell') {
+		await imageGetters.writeDownloadScript(payloads);
+	} else if (payloads.length > 0) {
 		await processPayloadsPromise(payloads, loadImageFilePromise);
 	}
 }
@@ -176,6 +222,18 @@ function checkFile(path) {
 	return fs.existsSync(path);
 }
 
+function checkMarkdownFile(destinationPath, post) {
+	if (!checkFile(destinationPath) || !shared.config.imageGetter) {
+		return checkFile(destinationPath);
+	}
+
+	const existingContent = fs.readFileSync(destinationPath, 'utf8');
+	return post.imageUrls.every((imageUrl) => {
+		const expectedReference = `images/${shared.getImageFilename(imageUrl)}`;
+		return existingContent.includes(expectedReference);
+	});
+}
+
 function logSavingMessage(things, existingCount, remainingCount) {
 	shared.logHeading(`Saving ${things}`);
 	if (existingCount + remainingCount === 0) {
@@ -200,4 +258,12 @@ function logPayloadResult(payload, errorMessage) {
 	}
 
 	console.log(messageBits.join(' '));
+	if (errorMessage) {
+		shared.logError(errorMessage, {
+			type: payload.type,
+			name: payload.name,
+			url: payload.type === 'image' ? payload.item : undefined,
+			postPath: payload.postPath
+		});
+	}
 }

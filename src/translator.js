@@ -114,10 +114,21 @@ export function getPostContent(content) {
 	// without mucking up content inside of other elements (like <code> blocks)
 	content = content.replace(/(\r?\n){2}/g, '\n<div></div>\n');
 
+	const gutenbergReplacements = [];
+	if (shared.config.gutenberg) {
+		content = convertGutenbergImages(content, gutenbergReplacements);
+	}
+
+	if (shared.config.convertLocalLink) {
+		content = convertLocalLinks(content);
+	}
+
 	if (shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all') {
 		// writeImageFile() will save all content images to a relative /images
 		// folder so update references in post content to match
-		content = content.replace(/(<img(?=\s)[^>]+?(?<=\s)src=")[^"]*?([^/"]+?)(\?[^"]*)?("[^>]*>)/gi, '$1images/$2$4');
+		content = content.replace(/(<img\b[^>]*\bsrc=["'])([^"']+)(["'])/gi, (match, prefix, imageUrl, quote) => {
+			return prefix + getImageReference(imageUrl) + quote;
+		});
 	}
 
 	// preserve "more" separator, max one per post, optionally with custom label
@@ -137,5 +148,106 @@ export function getPostContent(content) {
 	// collapse excessive newlines (can happen with a lot of <div>)
 	content = content.replace(/(\r?\n){3,}/g, '\n\n');
 
+	gutenbergReplacements.forEach(({ marker, markdown }) => {
+		content = content.replace(marker, markdown);
+	});
+
 	return content;
+}
+
+function convertGutenbergImages(content, replacements) {
+	return content.replace(/<!--\s*wp:image\b[\s\S]*?-->\s*([\s\S]*?)\s*<!--\s*\/wp:image\s*-->/gi, (block, blockContent) => {
+		const imageMatch = blockContent.match(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
+		if (!imageMatch) {
+			return block;
+		}
+
+		const imageUrl = imageMatch[1];
+		const linkMatch = blockContent.match(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i);
+		const sourceUrl = linkMatch?.[1] ?? imageUrl;
+		const captionMatch = blockContent.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i);
+		const altMatch = imageMatch[0].match(/\balt=["']([^"']*)["']/i);
+		const captionHtml = captionMatch?.[1] ?? altMatch?.[1] ?? '';
+		const caption = turndownService.turndown(captionHtml).trim();
+		const imagePath = shared.config.saveImages === 'scraped' || shared.config.saveImages === 'all'
+			? getImageReference(imageUrl)
+			: imageUrl;
+		const marker = `WETMGutenbergImage${replacements.length}`;
+		const sourceComment = shared.config.gutenberg === 'source'
+			? `\n<!-- source: ${sourceUrl} -->`
+			: '';
+
+		replacements.push({
+			marker,
+			markdown: `![${escapeMarkdownText(caption)}](${escapeMarkdownUrl(imagePath)})${sourceComment}`
+		});
+		return `\n\n${marker}\n\n`;
+	});
+}
+
+function getImageReference(imageUrl) {
+	if (!shared.config.imageGetter) {
+		return 'images/' + shared.getFilenameFromUrl(imageUrl);
+	}
+
+	const marker = `WETMImageSource${shared.imageSourceMarkers.size}`;
+	shared.imageSourceMarkers.set(marker, imageUrl);
+	return marker;
+}
+
+function escapeMarkdownText(value) {
+	return value.replace(/([\\[\]])/g, '\\$1');
+}
+
+function escapeMarkdownUrl(value) {
+	return value.replace(/[()\\\s]/g, (character) => {
+		if (character === ' ') {
+			return '%20';
+		}
+		return '\\' + character;
+	});
+}
+
+function convertLocalLinks(content) {
+	return content.replace(/<a\b([^>]*?)\bhref=(["'])(.*?)\2([^>]*)>/gi, (tag, beforeHref, quote, href, afterHref) => {
+		const relativeHref = getLocalRelativeHref(href, beforeHref + afterHref);
+		if (!relativeHref) {
+			return tag;
+		}
+
+		return `<a${beforeHref}href=${quote}${relativeHref}${quote}${afterHref}>`;
+	});
+}
+
+function getLocalRelativeHref(href, attributes) {
+	if (!/^https?:\/\//i.test(href) || !shared.config.baseBlogUrl) {
+		return undefined;
+	}
+
+	let baseUrl;
+	let linkUrl;
+	try {
+		baseUrl = new URL(shared.config.baseBlogUrl);
+		linkUrl = new URL(href);
+	} catch (ex) {
+		return undefined;
+	}
+
+	if (!['http:', 'https:'].includes(linkUrl.protocol) ||
+		linkUrl.hostname.toLowerCase() !== baseUrl.hostname.toLowerCase() ||
+		linkUrl.port !== baseUrl.port) {
+		return undefined;
+	}
+
+	const pathSegments = linkUrl.pathname.split('/').filter(Boolean);
+	const typeMatch = attributes.match(/\bdata-type=(["'])(post|page)\1/i);
+	const type = typeMatch?.[2].toLowerCase();
+	let pathname;
+	if (type && pathSegments.length > 0) {
+		pathname = `/${type}s/${pathSegments[pathSegments.length - 1]}`;
+	} else {
+		pathname = '/' + pathSegments.join('/');
+	}
+
+	return pathname + linkUrl.search + linkUrl.hash;
 }

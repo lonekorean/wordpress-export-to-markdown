@@ -1,6 +1,6 @@
 {
 	"name": "wordpress-export-to-markdown",
-	"version": "3.0.6",
+	"version": "3.1.2",
 	"description": "Converts a WordPress export XML file into Markdown files.",
 	"main": "app.js",
 	"repository": "https://github.com/lonekorean/wordpress-export-to-markdown.git",
@@ -12,11 +12,17 @@
 		"wordpress"
 	],
 	"author": "Will Boyd <will@codersblock.com> (https://codersblock.com)",
+	"contributors": [
+		"Ian Leiman <ian.leiman@gmail.com>"
+	],
 	"license": "MIT",
 	"engines": {
 		"node": ">= 20.12.2"
 	},
 	"type": "module",
+	"scripts": {
+		"test": "node --test"
+	},
 	"dependencies": {
 		"@guyplusplus/turndown-plugin-gfm": "^1.0.7",
 		"@inquirer/prompts": "^8.4.3",
@@ -25,7 +31,8 @@
 		"commander": "^14.0.3",
 		"luxon": "^3.7.2",
 		"turndown": "^7.2.4",
-		"xml2js": "^0.6.2"
+		"xml2js": "^0.6.2",
+		"yaml": "^2.9.1"
 	},
 	"bin": {
 		"wordpress-export-to-markdown": "./app.js"

@@ -2,7 +2,9 @@
 node_modules/
 output/
 tmp/
+yaml/
 
 #ignore specific filenames
 export.xml
 .DS_Store
+yaml/sukellus.yaml
