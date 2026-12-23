@@ -13,8 +13,15 @@ Javascript app that converts a WordPress export XML file into Markdown files. Th
 - You can also use a YAML file to configure the various options
 - Lots of command line options for configuration, if needed.
 - Many options for image file downloading
+- Creates a markdown formatted log file
 
-## Quick Start
+## About this fork
+
+This is a developed fork from upstream repo `lonekorean/wordpress-export-to-markdown` at version 3.0.6.
+
+Many new features have been added, see the [Changelog](CHANGELOG.md) for details. Upstream repo might not be accepting pull requests so this repo is the best way to get the new features.
+
+## Quick Start with wizard
 
 You'll need:
 
@@ -26,12 +33,11 @@ Then run this in your terminal:
 ```
 npx wordpress-export-to-markdown
 ```
-
-## Options, YAML
-
 The app will start by default with a wizard to ask you a few questions.
 
-Optionally, you can provide answers to any of these questions via command line arguments or use YAML file to configure them. If using command line argument or YAML file, the wizard will skip asking those questions. Here's an example of using command line:
+## Options and YAML configuration
+
+Optionally, you can provide answers to any of the wizard questions via command line arguments or use YAML file to configure them. If using command line argument or YAML file, the wizard will skip asking those questions. Here's an example of using command line:
 
 ```
 npx wordpress-export-to-markdown --post-folders=false --prefix-date=true

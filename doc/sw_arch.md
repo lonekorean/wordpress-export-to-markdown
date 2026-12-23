@@ -295,7 +295,9 @@ payloads use output-root-relative destinations and are never executed by the
 application. Image URLs with the same host/path, including HTTP versus HTTPS
 variants, share an identity. Distinct URLs with the same basename receive
 deterministic `-1`, `-2`, and subsequent suffixes before Markdown and script
-destinations are written.
+destinations are written. All original basenames are reserved before suffixes
+are assigned, so a generated suffix cannot consume another image's natural
+filename.
 
 ### `src/image-getters.js`
 

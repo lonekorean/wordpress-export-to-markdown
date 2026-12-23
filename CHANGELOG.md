@@ -3,11 +3,10 @@
 This changelog describes changes in this fork compared with upstream
 `lonekorean/wordpress-export-to-markdown` at version `3.0.6`.
 
-This fork is version `3.1.1` with no breaking changes.
+This fork is version `3.1.2` with no breaking changes.
 
 This fork is tested on node version 26.15.0 and pnpm 12.29.0.
 
-## Fork changes
 
 ### YAML runtime configuration
 
@@ -87,6 +86,9 @@ This fork is tested on node version 26.15.0 and pnpm 12.29.0.
   collision-safe filenames. This repairs links produced by older runs.
 - Fixed image source marker replacement for exports with more than ten images;
   numeric marker prefixes no longer corrupt later Markdown image filenames.
+- Collision suffixes now reserve every original basename first, preventing a
+  generated name such as `image-1.png` from colliding with a real
+  `image-1.png` source file.
 
 ### Package management and documentation
 

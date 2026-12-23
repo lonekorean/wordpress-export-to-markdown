@@ -53,12 +53,20 @@ function assignImageFilenames(posts) {
 		});
 	});
 
+	const reservedFilenames = new Set(filenames.keys());
+	const assignedFilenames = new Set();
 	filenames.forEach((identities, filename) => {
 		let suffix = 0;
 		identities.forEach((imageUrl, identity) => {
-			const assignedFilename = suffix === 0 ? filename : addFilenameSuffix(filename, suffix);
+			let assignedFilename = filename;
+			do {
+				if (suffix > 0) {
+					assignedFilename = addFilenameSuffix(filename, suffix);
+				}
+				suffix++;
+			} while (assignedFilenames.has(assignedFilename) || (assignedFilename !== filename && reservedFilenames.has(assignedFilename)));
 			shared.imageFilenames.set(identity, assignedFilename);
-			suffix++;
+			assignedFilenames.add(assignedFilename);
 		});
 	});
 
