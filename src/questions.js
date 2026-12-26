@@ -107,6 +107,12 @@ export function load() {
 			default: 'output'
 		},
 		{
+			name: 'mdx',
+			type: 'boolean',
+			description: 'Use the .mdx file extension instead of .md',
+			default: false
+		},
+		{
 			name: 'frontmatter-fields',
 			type: 'list',
 			description: 'Frontmatter fields',
