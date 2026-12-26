@@ -62,10 +62,11 @@ export function buildPostPath(post, overrideConfig) {
 	}
 
 	// use slug as folder or filename as specified
+	const extension = pathConfig.mdx ? '.mdx' : '.md';
 	if (pathConfig.postFolders) {
-		pathSegments.push(slug, 'index.md');
+		pathSegments.push(slug, 'index' + extension);
 	} else {
-		pathSegments.push(slug + '.md');
+		pathSegments.push(slug + extension);
 	}
 
 	return path.join(...pathSegments);
